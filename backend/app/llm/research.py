@@ -4,16 +4,28 @@ Verarbeitungsregeln (siehe Scope-Dokument):
 - Jede Aussage braucht eine Quelle mit URL; die KI vergibt keine Endscores.
 - Unbekannte Häufigkeit bleibt "unknown", es wird nichts geschätzt.
 - Widersprüche werden sichtbar gespeichert, fehlende Evidence benannt.
+
+Anthropic-Provider arbeitet zweistufig: (1) Websuche sammelt Belege als Text
+mit Quellen-URLs, (2) ein Parse-Schritt extrahiert strukturierte Claims.
 """
 
 import json
+import logging
+from typing import Literal
 
 from pydantic import BaseModel
 
 from app.config import settings
-from app.llm.client import FIXTURE_DIR, get_client, is_mock
+from app.llm.client import (
+    FIXTURE_DIR,
+    get_anthropic_client,
+    get_client,
+    resolve_provider,
+)
 from app.schemas.evidence import EvidenceClaim
 from app.schemas.vehicle import VehicleDossier, VehicleVariant
+
+logger = logging.getLogger(__name__)
 
 
 class DossierExtraction(BaseModel):
@@ -24,6 +36,42 @@ class DossierExtraction(BaseModel):
     cost_evidence: list[EvidenceClaim] = []
     missing_evidence: list[str] = []
     contradictions: list[str] = []
+
+
+class FlatClaim(EvidenceClaim):
+    section: Literal["strength", "known_issue", "recall", "safety", "cost"]
+
+
+class FlatExtraction(BaseModel):
+    """Abgeflachtes Extraktionsschema für Anthropic Structured Outputs —
+    fünf parallele EvidenceClaim-Listen überschreiten dort das
+    Schema-Komplexitätslimit ("Schema is too complex")."""
+
+    claims: list[FlatClaim] = []
+    missing_evidence: list[str] = []
+    contradictions: list[str] = []
+
+    def to_extraction(self) -> DossierExtraction:
+        buckets: dict[str, list[EvidenceClaim]] = {
+            "strength": [],
+            "known_issue": [],
+            "recall": [],
+            "safety": [],
+            "cost": [],
+        }
+        for flat in self.claims:
+            buckets[flat.section].append(
+                EvidenceClaim.model_validate(flat.model_dump(exclude={"section"}))
+            )
+        return DossierExtraction(
+            strengths=buckets["strength"],
+            known_issues=buckets["known_issue"],
+            recalls=buckets["recall"],
+            safety_evidence=buckets["safety"],
+            cost_evidence=buckets["cost"],
+            missing_evidence=self.missing_evidence,
+            contradictions=self.contradictions,
+        )
 
 
 def build_queries(variant: VehicleVariant) -> list[str]:
@@ -40,20 +88,14 @@ def build_queries(variant: VehicleVariant) -> list[str]:
     ]
 
 
-RESEARCH_PROMPT = """Recherchiere die folgende Fahrzeugvariante für den deutschen
-Gebrauchtwagenmarkt und extrahiere strukturierte Evidence-Claims.
-
-Variante: {variant}
-
-Nutze die Websuche mit Suchanfragen wie:
-{queries}
-
-Regeln:
-- Jeder Claim braucht source_url, source_name und die Quellenstufe:
+EXTRACTION_RULES = """Regeln für Evidence-Claims:
+- section: strength (Stärke) | known_issue (bekanntes Problem) |
+  recall (Rückruf) | safety (Sicherheitsbewertung) | cost (Verbrauch/Kosten).
+- Jeder Claim braucht source_url, source_name und die Quellenstufe source_type:
   A = KBA, Hersteller, Euro NCAP; B = ADAC, TÜV, lizenzierte Fahrzeugdaten;
   C = etablierte Fachmedien und Langzeittests; D = Foren und Nutzerberichte.
-- exact_variant_match: Wie genau passt die Quelle zu Motor, Getriebe und
-  Bauzeitraum dieser Variante (nicht nur zum Modell allgemein)?
+- exact_variant_match (0–100): Wie genau passt die Quelle zu Motor, Getriebe
+  und Bauzeitraum dieser Variante (nicht nur zum Modell allgemein)?
 - Ist die Häufigkeit eines Problems unbekannt, setze frequency="unknown".
   Schätze niemals Häufigkeiten oder Reparaturkosten.
 - Vergib keine Gesamtbewertungen oder Scores.
@@ -61,6 +103,30 @@ Regeln:
 - Trage fehlende wichtige Informationen in missing_evidence ein.
 - Für Euro-NCAP-Ergebnisse: metric_name="euro_ncap_sterne", metric_value=Sterne.
 - Für Verbrauchswerte: metric_name="verbrauch_l_100km", metric_value=Liter."""
+
+RESEARCH_PROMPT = """Recherchiere die folgende Fahrzeugvariante für den deutschen
+Gebrauchtwagenmarkt. Nutze die Websuche gründlich (mehrere Suchanfragen) und
+sammle Belege zu: bekannte Probleme, Rückrufe, ADAC-Pannenstatistik, TÜV-Report,
+Euro NCAP, Verbrauch und Reparaturkosten.
+
+Variante: {variant}
+
+Beispiele für Suchanfragen:
+{queries}
+
+Fasse am Ende alle Befunde als Liste zusammen. Nenne für JEDEN Befund die
+konkrete Quelle mit vollständiger URL, den Namen der Quelle und — falls
+erkennbar — das Veröffentlichungsdatum. Kennzeichne, wie genau jede Quelle zur
+konkreten Variante (Motor, Getriebe, Bauzeitraum) passt. Erfinde nichts:
+Was du nicht findest, benenne explizit als fehlend."""
+
+PARSE_PROMPT = """Extrahiere aus dem folgenden Rechercheergebnis strukturierte
+Evidence-Claims für die Fahrzeugvariante "{variant}".
+
+{rules}
+
+Rechercheergebnis:
+{research}"""
 
 
 def _mock_dossier(variant: VehicleVariant) -> VehicleDossier:
@@ -79,17 +145,102 @@ def _mock_dossier(variant: VehicleVariant) -> VehicleDossier:
     )
 
 
-def research_variant(variant: VehicleVariant) -> VehicleDossier:
-    if is_mock():
-        return _mock_dossier(variant)
+def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleDossier:
+    client = get_anthropic_client()
 
-    queries = build_queries(variant)
+    # Phase 1: Websuche. pause_turn heißt: serverseitige Tool-Schleife ist
+    # noch nicht fertig — Antwort anhängen und weiterlaufen lassen.
+    messages = [
+        {
+            "role": "user",
+            "content": RESEARCH_PROMPT.format(
+                variant=variant.display_name,
+                queries="\n".join(f"- {q}" for q in queries),
+            ),
+        }
+    ]
+    response = None
+    for _ in range(6):
+        response = client.messages.create(
+            model=settings.anthropic_model,
+            max_tokens=16000,
+            thinking={"type": "adaptive"},
+            tools=[
+                {
+                    "type": "web_search_20260209",
+                    "name": "web_search",
+                    "max_uses": settings.research_max_searches,
+                }
+            ],
+            messages=messages,
+        )
+        if response.stop_reason != "pause_turn":
+            break
+        messages.append({"role": "assistant", "content": response.content})
+
+    if response is None or response.stop_reason == "refusal":
+        return VehicleDossier(
+            variant=variant,
+            missing_evidence=["Recherche wurde vom Modell abgelehnt"],
+            search_queries=queries,
+        )
+
+    research_text = "\n".join(
+        block.text for block in response.content if block.type == "text"
+    )
+    if not research_text.strip():
+        return VehicleDossier(
+            variant=variant,
+            missing_evidence=["Websuche lieferte kein verwertbares Ergebnis"],
+            search_queries=queries,
+        )
+
+    # Phase 2: strukturierte Extraktion (getrennter Call, ohne Tools —
+    # Structured Outputs und Such-Zitate vertragen sich nicht im selben Call).
+    parsed = client.messages.parse(
+        model=settings.anthropic_model,
+        max_tokens=16000,
+        thinking={"type": "adaptive"},
+        messages=[
+            {
+                "role": "user",
+                "content": PARSE_PROMPT.format(
+                    variant=variant.display_name,
+                    rules=EXTRACTION_RULES,
+                    research=research_text,
+                ),
+            }
+        ],
+        output_format=FlatExtraction,
+    )
+    flat = parsed.parsed_output
+    if flat is None:
+        return VehicleDossier(
+            variant=variant,
+            missing_evidence=["Extraktion der Rechercheergebnisse fehlgeschlagen"],
+            contradictions=[],
+            search_queries=queries,
+        )
+    return VehicleDossier(
+        variant=variant,
+        search_queries=queries,
+        **flat.to_extraction().model_dump(),
+    )
+
+
+def _openai_research(variant: VehicleVariant, queries: list[str]) -> VehicleDossier:
     client = get_client()
+    prompt = (
+        RESEARCH_PROMPT.format(
+            variant=variant.display_name,
+            queries="\n".join(f"- {q}" for q in queries),
+        )
+        + "\n\n"
+        + EXTRACTION_RULES
+    )
     response = client.responses.parse(
         model=settings.openai_model,
-        input=RESEARCH_PROMPT.format(
-            variant=variant.display_name, queries="\n".join(f"- {q}" for q in queries)
-        ),
+        input=prompt,
         tools=[{"type": "web_search"}],
         text_format=DossierExtraction,
     )
@@ -99,3 +250,15 @@ def research_variant(variant: VehicleVariant) -> VehicleDossier:
         search_queries=queries,
         **extraction.model_dump(),
     )
+
+
+def research_variant(variant: VehicleVariant) -> VehicleDossier:
+    provider = resolve_provider()
+    if provider == "mock":
+        return _mock_dossier(variant)
+
+    queries = build_queries(variant)
+    logger.info("Recherchiere (%s): %s", provider, variant.display_name)
+    if provider == "anthropic":
+        return _anthropic_research(variant, queries)
+    return _openai_research(variant, queries)

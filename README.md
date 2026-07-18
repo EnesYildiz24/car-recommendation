@@ -55,11 +55,19 @@ npm install
 npm run dev                                       # http://localhost:3000
 ```
 
-Ohne `OPENAI_API_KEY` läuft alles im **Mock-Modus** mit Fixture-Daten
-(Beispielprofil: 18.000 €, 70 % Stadt, Automatik) — der komplette Ablauf
-inklusive Scoring ist so offline ausprobierbar. Für echte Recherche:
-`backend/.env` anlegen (siehe [backend/.env.example](backend/.env.example)),
-`MOCK_LLM=false` und `OPENAI_API_KEY` setzen.
+## LLM-Provider
+
+Der Provider wird automatisch gewählt (`LLM_PROVIDER=auto`):
+
+| Konfiguration | Verhalten |
+| --- | --- |
+| `ANTHROPIC_API_KEY` gesetzt | **Claude** (`claude-opus-4-8`): Intake und Kandidaten über Structured Outputs, Recherche zweistufig — Websuche (`web_search`-Tool), dann strukturierte Claim-Extraktion |
+| `OPENAI_API_KEY` gesetzt | OpenAI Responses API mit Web Search |
+| kein Key (oder `MOCK_LLM=true`) | **Mock-Modus** mit Fixture-Daten (Beispielprofil 18.000 €, Automatik) — kompletter Ablauf offline ausprobierbar |
+
+Konfiguration in `backend/.env` (Vorlage: [backend/.env.example](backend/.env.example)).
+Hinweis: Ein echter Recherche-Lauf dauert pro Variante mehrere Minuten und
+kostet Websuchen + Tokens; Dossiers werden deshalb 90 Tage gecacht.
 
 ## Docker (kompletter Stack inkl. Monitoring)
 

@@ -14,8 +14,11 @@ rm -f dev.db                                  # frischer Zustand
 curl -s http://localhost:8000/api/health      # {"status":"ok"}
 ```
 
-Ohne `OPENAI_API_KEY` läuft automatisch der Mock-Modus (Fixture-Kandidaten
+Ohne API-Key läuft automatisch der Mock-Modus (Fixture-Kandidaten
 und -Dossiers aus `backend/app/llm/fixtures/`), deterministisch und offline.
+Achtung: `backend/.env` enthält ggf. einen echten `ANTHROPIC_API_KEY` —
+dann läuft der Real-Modus (kostet Geld, Recherche dauert Minuten pro
+Variante). Für Mock-Verifikation `MOCK_LLM=true` setzen.
 
 ## Kernablauf über die API treiben
 

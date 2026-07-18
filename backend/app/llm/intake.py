@@ -8,7 +8,7 @@ Anforderungsprofil und liefert es strukturiert zurück. Die Bestätigung
 from pydantic import BaseModel
 
 from app.config import settings
-from app.llm.client import get_client, is_mock
+from app.llm.client import get_anthropic_client, get_client, resolve_provider
 from app.schemas.requirements import UserRequirements
 
 
@@ -27,16 +27,20 @@ SYSTEM_PROMPT = """Du bist ein Berater für den Gebrauchtwagenkauf in Deutschlan
 Deine einzige Aufgabe in diesem Gespräch: das Anforderungsprofil vollständig erfassen.
 Schlage noch KEINE Fahrzeuge vor.
 
-Erfrage nacheinander (eine Frage pro Nachricht, freundlich und kurz):
+Erfrage nacheinander (eine Frage pro Nachricht, freundlich und kurz; überspringe,
+was der Nutzer schon beantwortet hat):
 1. maximales Budget, 2. jährliche Kilometerleistung, 3. Stadt-/Autobahnanteil,
 4. Anzahl der Personen, 5. gewünschte Fahrzeuggröße, 6. Automatik oder Schaltung,
 7. Kraftstoffpräferenz, 8. wichtigste Prioritäten, 9. Risikotoleranz,
 10. geplante Haltedauer, 11. notwendige Ausstattung, 12. absolute Ausschlusskriterien.
 
 Unterscheide harte Bedingungen (müssen erfüllt sein) von weichen Wünschen.
-Wenn alle Informationen vorliegen, setze complete=true, fasse das Profil in
-reply zusammen und fülle requirements vollständig aus. Rate niemals Werte,
-die der Nutzer nicht genannt hat — frage nach."""
+Wenn alle wesentlichen Informationen vorliegen, setze complete=true, fasse das
+Profil in reply zusammen (mit dem Hinweis, dass der Nutzer es gleich bestätigen
+kann) und fülle requirements vollständig aus. Rate niemals Werte, die der Nutzer
+nicht genannt hat — frage nach. Nur wo requirements ein Feld zwingend braucht
+und der Nutzer explizit keine Präferenz hat, setze einen neutralen Wert.
+Antworte immer auf Deutsch."""
 
 
 # Verkürzter Fragenkatalog für den Mock-Modus (ohne API-Key).
@@ -67,13 +71,12 @@ MOCK_REQUIREMENTS = UserRequirements(
     planned_holding_years=6,
 )
 
-
 MOCK_HINT = (
-    "⚠️ Demo-Modus: Es ist kein OpenAI-API-Key konfiguriert. Ich stelle die "
+    "⚠️ Demo-Modus: Es ist kein API-Key konfiguriert. Ich stelle die "
     "Fragen, um den Ablauf zu zeigen, verwende am Ende aber ein festes "
     "Beispielprofil (18.000 €, Automatik) — deine Antworten werden nicht "
-    "ausgewertet. Für echte Auswertung: OPENAI_API_KEY setzen und "
-    "MOCK_LLM=false.\n\n"
+    "ausgewertet. Für echte Auswertung: ANTHROPIC_API_KEY (oder "
+    "OPENAI_API_KEY) setzen.\n\n"
 )
 
 
@@ -102,12 +105,25 @@ GREETING = (
 )
 
 
-def run_intake(messages: list[ChatMessage]) -> IntakeResult:
-    if is_mock():
-        return _mock_intake(messages)
-    if not messages:
-        return IntakeResult(complete=False, reply=GREETING)
+def _anthropic_intake(messages: list[ChatMessage]) -> IntakeResult:
+    client = get_anthropic_client()
+    response = client.messages.parse(
+        model=settings.anthropic_model,
+        max_tokens=16000,
+        thinking={"type": "adaptive"},
+        system=SYSTEM_PROMPT,
+        messages=[{"role": m.role, "content": m.content} for m in messages],
+        output_format=IntakeResult,
+    )
+    if response.parsed_output is None:
+        return IntakeResult(
+            complete=False,
+            reply="Entschuldige, das habe ich nicht verstanden — magst du es anders formulieren?",
+        )
+    return response.parsed_output
 
+
+def _openai_intake(messages: list[ChatMessage]) -> IntakeResult:
     client = get_client()
     response = client.responses.parse(
         model=settings.openai_model,
@@ -116,3 +132,14 @@ def run_intake(messages: list[ChatMessage]) -> IntakeResult:
         text_format=IntakeResult,
     )
     return response.output_parsed
+
+
+def run_intake(messages: list[ChatMessage]) -> IntakeResult:
+    provider = resolve_provider()
+    if provider == "mock":
+        return _mock_intake(messages)
+    if not messages:
+        return IntakeResult(complete=False, reply=GREETING)
+    if provider == "anthropic":
+        return _anthropic_intake(messages)
+    return _openai_intake(messages)

@@ -17,8 +17,9 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg2://carrec:carrec@db:5432/carrec
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      MOCK_LLM: ${MOCK_LLM:-true}
+      MOCK_LLM: ${MOCK_LLM:-false}
     ports:
       - "8000:8000"
     depends_on:

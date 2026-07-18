@@ -36,7 +36,17 @@ def _get_or_research_dossier(db: Session, cand: CandidateVariant) -> VehicleDoss
             return VehicleDossier.model_validate(cached.dossier)
 
     logger.info("Recherchiere Variante: %s", key)
-    dossier = research_variant(cand.variant)
+    try:
+        dossier = research_variant(cand.variant)
+    except Exception:
+        # Eine fehlgeschlagene Recherche darf den Run nicht kippen — die
+        # Variante läuft mit leerem Dossier weiter und fällt über die
+        # Evidence-/Safety-Regeln sichtbar aus der Empfehlung.
+        logger.exception("Recherche fehlgeschlagen: %s", key)
+        return VehicleDossier(
+            variant=cand.variant,
+            missing_evidence=["Recherche fehlgeschlagen — keine Evidence verfügbar"],
+        )
     payload = dossier.model_dump(mode="json")
     if cached is None:
         db.add(DossierCache(variant_key=key, dossier=payload))
