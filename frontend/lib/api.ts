@@ -5,10 +5,19 @@ export interface ChatMessage {
   content: string;
 }
 
+export interface InputHint {
+  kind: "text" | "number" | "single_choice" | "multi_choice";
+  unit: string | null;
+  options: string[];
+  min_value: number | null;
+  max_value: number | null;
+}
+
 export interface IntakeResult {
   complete: boolean;
   reply: string;
   requirements: Record<string, unknown> | null;
+  next_input: InputHint;
 }
 
 export interface VehicleVariant {

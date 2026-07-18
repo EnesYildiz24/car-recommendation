@@ -93,6 +93,25 @@ h1 {
   gap: 0.5rem;
 }
 
+.choice-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.choice-btn {
+  background: var(--info-soft);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.choice-btn.selected {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
 .chat-input input {
   flex: 1;
   padding: 0.65rem 0.9rem;

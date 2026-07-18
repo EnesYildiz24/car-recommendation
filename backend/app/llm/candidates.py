@@ -53,7 +53,6 @@ def generate_candidates(req: UserRequirements) -> list[CandidateVariant]:
         response = client.messages.parse(
             model=settings.anthropic_model,
             max_tokens=16000,
-            thinking={"type": "adaptive"},
             messages=[{"role": "user", "content": prompt}],
             output_format=CandidateList,
         )

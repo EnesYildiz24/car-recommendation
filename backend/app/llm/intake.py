@@ -5,6 +5,8 @@ Anforderungsprofil und liefert es strukturiert zurück. Die Bestätigung
 ("Darf ich damit die Recherche starten?") übernimmt das Frontend.
 """
 
+from typing import Literal
+
 from pydantic import BaseModel
 
 from app.config import settings
@@ -17,10 +19,23 @@ class ChatMessage(BaseModel):
     content: str
 
 
+class InputHint(BaseModel):
+    """Sagt dem Frontend, welches Eingabeelement zur gerade gestellten
+    Frage passt — Zahlenfeld statt Freitext für Budget, Auswahlbuttons
+    statt Freitext für Getriebe usw."""
+
+    kind: Literal["text", "number", "single_choice", "multi_choice"] = "text"
+    unit: str | None = None  # z. B. "€", "km/Jahr", "%"
+    options: list[str] = []  # nur bei single_choice / multi_choice
+    min_value: float | None = None
+    max_value: float | None = None
+
+
 class IntakeResult(BaseModel):
     complete: bool
     reply: str
     requirements: UserRequirements | None = None
+    next_input: InputHint = InputHint()
 
 
 SYSTEM_PROMPT = """Du bist ein Berater für den Gebrauchtwagenkauf in Deutschland.
@@ -40,16 +55,75 @@ Profil in reply zusammen (mit dem Hinweis, dass der Nutzer es gleich bestätigen
 kann) und fülle requirements vollständig aus. Rate niemals Werte, die der Nutzer
 nicht genannt hat — frage nach. Nur wo requirements ein Feld zwingend braucht
 und der Nutzer explizit keine Präferenz hat, setze einen neutralen Wert.
-Antworte immer auf Deutsch."""
+Antworte immer auf Deutsch.
+
+Fülle außerdem next_input passend zur JEWEILS GESTELLTEN Frage, damit die
+Oberfläche das richtige Eingabeelement zeigt (Zahlenfeld statt Freitext-Tippen
+usw.). Regeln:
+- kind="number" für alles Numerische: Budget (unit="€", min_value=500,
+  max_value=200000), Kilometerleistung (unit="km/Jahr", min_value=0,
+  max_value=100000), Stadtanteil (unit="%", min_value=0, max_value=100),
+  Personenanzahl (min_value=1, max_value=9), Haltedauer (unit="Jahre").
+- kind="single_choice" wenn genau eine Option gewählt wird, z. B. Getriebe
+  (options=["Automatik","Schaltung","Keine Präferenz"]) oder Risikotoleranz
+  (options=["niedrig","mittel","hoch"]).
+- kind="multi_choice" wenn mehrere Optionen gleichzeitig gelten können, z. B.
+  Kraftstoff (options=["Benzin","Diesel","Hybrid"]), Fahrzeuggröße
+  (options=["Kleinwagen","Kompaktklasse","Kombi","Limousine","SUV","Van"])
+  oder Prioritäten (options=["Zuverlässigkeit","Sicherheit","Niedrige Kosten",
+  "Komfort","Fahrspaß"]).
+- kind="text" NUR für echten Freitext, den man nicht sinnvoll in Optionen
+  fassen kann (z. B. konkrete Ausschlusskriterien in eigenen Worten).
+- Stelle pro Nachricht nur EINE Frage/Auswahl, damit next_input eindeutig ist.
+- Wenn complete=true ist, spielt next_input keine Rolle mehr (kind="text")."""
 
 
-# Verkürzter Fragenkatalog für den Mock-Modus (ohne API-Key).
-MOCK_QUESTIONS = [
-    "Wie hoch ist dein maximales Budget in Euro?",
-    "Wie viele Kilometer fährst du ungefähr pro Jahr, und wie verteilt sich das auf Stadt und Autobahn?",
-    "Wie viele Personen fahren regelmäßig mit, und welche Fahrzeuggröße schwebt dir vor?",
-    "Automatik oder Schaltung? Und gibt es eine Kraftstoffpräferenz?",
-    "Was sind deine wichtigsten Prioritäten (z. B. Zuverlässigkeit, Sicherheit, niedrige Kosten) und wie risikobereit bist du bei bekannten Schwachstellen?",
+# Atomarer Fragenkatalog für den Mock-Modus (ohne API-Key) — je Frage genau
+# ein Eingabetyp, damit die Oberfläche das passende Element zeigen kann.
+# Die Antworten werden im Mock ohnehin nicht ausgewertet (siehe MOCK_HINT).
+MOCK_QUESTIONS: list[tuple[str, InputHint]] = [
+    (
+        "Wie hoch ist dein maximales Budget in Euro?",
+        InputHint(kind="number", unit="€", min_value=500, max_value=200000),
+    ),
+    (
+        "Wie viele Kilometer fährst du ungefähr pro Jahr?",
+        InputHint(kind="number", unit="km/Jahr", min_value=0, max_value=100000),
+    ),
+    (
+        "Wie hoch ist dein Stadtanteil ungefähr (der Rest zählt als Autobahn)?",
+        InputHint(kind="number", unit="%", min_value=0, max_value=100),
+    ),
+    (
+        "Wie viele Personen fahren regelmäßig mit?",
+        InputHint(kind="number", min_value=1, max_value=9),
+    ),
+    (
+        "Welche Fahrzeuggröße(n) kommen infrage?",
+        InputHint(
+            kind="multi_choice",
+            options=["Kleinwagen", "Kompaktklasse", "Kombi", "Limousine", "SUV", "Van"],
+        ),
+    ),
+    (
+        "Automatik oder Schaltung?",
+        InputHint(kind="single_choice", options=["Automatik", "Schaltung", "Keine Präferenz"]),
+    ),
+    (
+        "Welche Kraftstoffe kommen infrage?",
+        InputHint(kind="multi_choice", options=["Benzin", "Diesel", "Hybrid"]),
+    ),
+    (
+        "Was ist dir am wichtigsten?",
+        InputHint(
+            kind="multi_choice",
+            options=["Zuverlässigkeit", "Sicherheit", "Niedrige Kosten", "Komfort", "Fahrspaß"],
+        ),
+    ),
+    (
+        "Wie risikobereit bist du bei bekannten Schwachstellen?",
+        InputHint(kind="single_choice", options=["niedrig", "mittel", "hoch"]),
+    ),
 ]
 
 MOCK_REQUIREMENTS = UserRequirements(
@@ -83,8 +157,9 @@ MOCK_HINT = (
 def _mock_intake(messages: list[ChatMessage]) -> IntakeResult:
     user_turns = sum(1 for m in messages if m.role == "user")
     if user_turns < len(MOCK_QUESTIONS):
-        hint = MOCK_HINT if user_turns == 0 else ""
-        return IntakeResult(complete=False, reply=hint + MOCK_QUESTIONS[user_turns])
+        prefix = MOCK_HINT if user_turns == 0 else ""
+        question, hint = MOCK_QUESTIONS[user_turns]
+        return IntakeResult(complete=False, reply=prefix + question, next_input=hint)
     req = MOCK_REQUIREMENTS
     summary = (
         "Hinweis: Mock-Modus ohne API-Key — ich verwende ein Beispielprofil.\n\n"
@@ -103,6 +178,7 @@ GREETING = (
     "Zuerst ein paar Fragen zu deinen Anforderungen. "
     "Wie hoch ist dein maximales Budget in Euro?"
 )
+GREETING_HINT = InputHint(kind="number", unit="€", min_value=500, max_value=200000)
 
 
 def _anthropic_intake(messages: list[ChatMessage]) -> IntakeResult:
@@ -110,7 +186,6 @@ def _anthropic_intake(messages: list[ChatMessage]) -> IntakeResult:
     response = client.messages.parse(
         model=settings.anthropic_model,
         max_tokens=16000,
-        thinking={"type": "adaptive"},
         system=SYSTEM_PROMPT,
         messages=[{"role": m.role, "content": m.content} for m in messages],
         output_format=IntakeResult,
@@ -139,7 +214,7 @@ def run_intake(messages: list[ChatMessage]) -> IntakeResult:
     if provider == "mock":
         return _mock_intake(messages)
     if not messages:
-        return IntakeResult(complete=False, reply=GREETING)
+        return IntakeResult(complete=False, reply=GREETING, next_input=GREETING_HINT)
     if provider == "anthropic":
         return _anthropic_intake(messages)
     return _openai_intake(messages)

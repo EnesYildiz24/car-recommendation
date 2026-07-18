@@ -164,7 +164,6 @@ def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleD
         response = client.messages.create(
             model=settings.anthropic_model,
             max_tokens=16000,
-            thinking={"type": "adaptive"},
             tools=[
                 {
                     "type": "web_search_20260209",
@@ -200,7 +199,6 @@ def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleD
     parsed = client.messages.parse(
         model=settings.anthropic_model,
         max_tokens=16000,
-        thinking={"type": "adaptive"},
         messages=[
             {
                 "role": "user",

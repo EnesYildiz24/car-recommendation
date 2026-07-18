@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import IntakeInput from "@/components/IntakeInput";
 import ResultCard from "@/components/ResultCard";
 import {
   ChatMessage,
+  InputHint,
   RunResult,
   createRun,
   getRun,
   intake,
 } from "@/lib/api";
+
+const DEFAULT_HINT: InputHint = { kind: "text", unit: null, options: [], min_value: null, max_value: null };
 
 type Phase = "chat" | "confirm" | "running" | "done" | "error";
 
@@ -39,7 +43,7 @@ const REQUIREMENT_LABELS: Record<string, string> = {
 export default function Home() {
   const [phase, setPhase] = useState<Phase>("chat");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [nextInput, setNextInput] = useState<InputHint>(DEFAULT_HINT);
   const [busy, setBusy] = useState(false);
   const [requirements, setRequirements] = useState<Record<string, unknown> | null>(null);
   const [runStatus, setRunStatus] = useState<string>("");
@@ -52,7 +56,10 @@ export default function Home() {
     if (started.current) return;
     started.current = true;
     intake([])
-      .then((r) => setMessages([{ role: "assistant", content: r.reply }]))
+      .then((r) => {
+        setMessages([{ role: "assistant", content: r.reply }]);
+        setNextInput(r.next_input);
+      })
       .catch(() => setError("Backend nicht erreichbar. Läuft uvicorn auf Port 8000?"));
   }, []);
 
@@ -60,15 +67,15 @@ export default function Home() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  async function send() {
-    if (!input.trim() || busy) return;
-    const next: ChatMessage[] = [...messages, { role: "user", content: input.trim() }];
+  async function send(answer: string) {
+    if (!answer.trim() || busy) return;
+    const next: ChatMessage[] = [...messages, { role: "user", content: answer.trim() }];
     setMessages(next);
-    setInput("");
     setBusy(true);
     try {
       const r = await intake(next);
       setMessages([...next, { role: "assistant", content: r.reply }]);
+      setNextInput(r.next_input);
       if (r.complete && r.requirements) {
         setRequirements(r.requirements);
         setPhase("confirm");
@@ -134,18 +141,7 @@ export default function Home() {
             <div ref={bottomRef} />
           </div>
           {phase === "chat" && (
-            <div className="chat-input">
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && send()}
-                placeholder="Deine Antwort…"
-                disabled={busy}
-              />
-              <button onClick={send} disabled={busy || !input.trim()}>
-                Senden
-              </button>
-            </div>
+            <IntakeInput hint={nextInput} disabled={busy} onSubmit={send} />
           )}
         </div>
       )}
