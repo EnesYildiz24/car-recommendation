@@ -26,13 +26,62 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:8000
+    build:
+      context: ./frontend
+      args:
+        # Wird ins Client-Bundle eingebacken; localhost gilt aus Sicht
+        # des Browsers, nicht des Containers.
+        NEXT_PUBLIC_API_URL: http://localhost:8000
     ports:
       - "3000:3000"
     depends_on:
       - backend
 
+  # ---------------------------------------------------------- Monitoring
+
+  loki:
+    image: grafana/loki:3.4.1
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "3100:3100"
+    volumes:
+      - lokidata:/loki
+
+  alloy:
+    image: grafana/alloy:v1.7.1
+    # root nötig, um den Docker-Socket lesen zu können
+    user: root
+    command:
+      [
+        "run",
+        "/etc/alloy/config.alloy",
+        "--storage.path=/var/lib/alloy/data",
+      ]
+    volumes:
+      - ./monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloydata:/var/lib/alloy/data
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:11.5.1
+    ports:
+      - "3001:3000"
+    environment:
+      # Nur für lokale Entwicklung: Grafana ohne Login öffnen
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    depends_on:
+      - loki
+
 volumes:
   pgdata:
+  lokidata:
+  alloydata:
+  grafanadata:

@@ -61,7 +61,28 @@ inklusive Scoring ist so offline ausprobierbar. Für echte Recherche:
 `backend/.env` anlegen (siehe [backend/.env.example](backend/.env.example)),
 `MOCK_LLM=false` und `OPENAI_API_KEY` setzen.
 
-Alternativ mit PostgreSQL: `docker compose up --build`.
+## Docker (kompletter Stack inkl. Monitoring)
+
+```bash
+docker compose up -d --build
+```
+
+| Dienst | URL | Zweck |
+| --- | --- | --- |
+| Frontend | http://localhost:3000 | App |
+| Backend | http://localhost:8000 | API (`/api/health`, `/docs`) |
+| Grafana | http://localhost:3001 | Log-Monitoring (ohne Login, nur Dev) |
+| Loki | http://localhost:3100 | Log-Speicher (API) |
+
+Grafana Alloy sammelt die stdout-Logs aller Container über den Docker-Socket
+und schreibt sie nach Loki. In Grafana ist die Loki-Datenquelle vorkonfiguriert
+und das Dashboard **„Modellberater — Container-Logs“** provisioniert
+(Logvolumen pro Service, Backend-Logs, Fehler/Warnungen). Ad-hoc-Abfragen:
+Grafana → Explore, z. B. `{service="backend"}`.
+
+Konfiguration liegt unter [monitoring/](monitoring/): Alloy-Pipeline,
+Grafana-Provisioning (Datenquelle + Dashboard). Achtung: Der Grafana-Zugang
+ist anonym mit Admin-Rolle — nur für lokale Entwicklung gedacht.
 
 ## Tests
 

@@ -32,8 +32,10 @@ def _get_or_research_dossier(db: Session, cand: CandidateVariant) -> VehicleDoss
             last = last.replace(tzinfo=timezone.utc)
         age = datetime.now(timezone.utc) - last
         if age < timedelta(days=settings.dossier_max_age_days):
+            logger.info("Dossier-Cache-Treffer: %s", key)
             return VehicleDossier.model_validate(cached.dossier)
 
+    logger.info("Recherchiere Variante: %s", key)
     dossier = research_variant(cand.variant)
     payload = dossier.model_dump(mode="json")
     if cached is None:
@@ -48,6 +50,7 @@ def _get_or_research_dossier(db: Session, cand: CandidateVariant) -> VehicleDoss
 def _set_status(db: Session, run: Run, status: str) -> None:
     run.status = status
     db.commit()
+    logger.info("Run %s: Status %s", run.id, status)
 
 
 def execute_run(run_id: str) -> None:
