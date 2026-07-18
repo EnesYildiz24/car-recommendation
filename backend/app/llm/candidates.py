@@ -52,7 +52,7 @@ def generate_candidates(req: UserRequirements) -> list[CandidateVariant]:
         client = get_anthropic_client()
         response = client.messages.parse(
             model=settings.anthropic_model,
-            max_tokens=16000,
+            max_tokens=4096,  # ~15 Kandidaten reichen deutlich unter 16000
             messages=[{"role": "user", "content": prompt}],
             output_format=CandidateList,
         )

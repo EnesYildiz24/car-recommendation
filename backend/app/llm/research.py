@@ -163,7 +163,10 @@ def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleD
     for _ in range(6):
         response = client.messages.create(
             model=settings.anthropic_model,
-            max_tokens=16000,
+            # Zusammenfassung mehrerer Quellen als Fließtext — braucht mehr
+            # Raum als Intake/Kandidaten, aber 16000 war unnötig und hat
+            # messbar Latenz gekostet (siehe intake.py).
+            max_tokens=8192,
             tools=[
                 {
                     "type": "web_search_20260209",
@@ -198,7 +201,7 @@ def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleD
     # Structured Outputs und Such-Zitate vertragen sich nicht im selben Call).
     parsed = client.messages.parse(
         model=settings.anthropic_model,
-        max_tokens=16000,
+        max_tokens=8192,  # potenziell viele Claims — mehr Puffer als Intake/Kandidaten
         messages=[
             {
                 "role": "user",

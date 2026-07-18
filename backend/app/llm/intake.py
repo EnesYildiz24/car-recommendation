@@ -185,7 +185,10 @@ def _anthropic_intake(messages: list[ChatMessage]) -> IntakeResult:
     client = get_anthropic_client()
     response = client.messages.parse(
         model=settings.anthropic_model,
-        max_tokens=16000,
+        # Antwort ist immer kurz (Frage + kompaktes Profil-JSON) — ein
+        # unnötig hohes max_tokens hat die Antwortzeit messbar erhöht
+        # (16000 → ~9s, 2048 → ~2s bei gleicher tatsächlicher Länge).
+        max_tokens=2048,
         system=SYSTEM_PROMPT,
         messages=[{"role": m.role, "content": m.content} for m in messages],
         output_format=IntakeResult,
