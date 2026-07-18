@@ -1,0 +1,57 @@
+{
+  "variant": {
+    "make": "Honda", "model": "Civic", "generation": "X", "body_type": "kompakt",
+    "engine_name": "1.5 VTEC Turbo", "engine_code": "L15B7", "power_kw": 134,
+    "fuel_type": "benzin", "gearbox": "automatik",
+    "production_start": 2017, "production_end": 2020, "identification_confidence": 80
+  },
+  "strengths": [
+    {
+      "claim": "Sparsamer und laufruhiger 1.5-Turbo im Alltag",
+      "category": "kosten", "affected_variants": ["1.5 VTEC Turbo"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.autozeitung.de/honda-civic-gebrauchtwagen",
+      "source_name": "Autozeitung", "source_type": "C",
+      "publication_date": "2023-07-19", "exact_variant_match": 70, "confidence": 70
+    }
+  ],
+  "known_issues": [
+    {
+      "claim": "Vereinzelte Nutzerberichte über Ölverdünnung bei überwiegendem Kurzstreckenbetrieb",
+      "category": "zuverlaessigkeit", "affected_variants": ["1.5 VTEC Turbo"],
+      "production_period": "2017–2019",
+      "severity": 3, "frequency": "unknown",
+      "source_url": "https://www.motor-talk.de/forum/civic-x-oelverduennung",
+      "source_name": "Motor-Talk Forum", "source_type": "D",
+      "publication_date": "2022-12-05", "exact_variant_match": 60, "confidence": 50
+    }
+  ],
+  "recalls": [],
+  "safety_evidence": [
+    {
+      "claim": "Euro NCAP: 4 Sterne (Test 2017, Basisausstattung)",
+      "category": "sicherheit", "affected_variants": ["alle Varianten"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.euroncap.com/de/results/honda/civic/",
+      "source_name": "Euro NCAP", "source_type": "A",
+      "publication_date": "2017-05-01", "exact_variant_match": 85, "confidence": 95,
+      "metric_name": "euro_ncap_sterne", "metric_value": 4
+    }
+  ],
+  "cost_evidence": [
+    {
+      "claim": "Praxisverbrauch ca. 6,0 l/100 km",
+      "category": "kosten", "affected_variants": ["1.5 VTEC Turbo"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.autozeitung.de/honda-civic-verbrauch",
+      "source_name": "Autozeitung", "source_type": "C",
+      "publication_date": "2022-09-30", "exact_variant_match": 65, "confidence": 70
+    }
+  ],
+  "missing_evidence": [
+    "Keine ADAC- oder TÜV-Auswertung speziell zu dieser Variante gefunden",
+    "Keine unabhängige Bestätigung der Ölverdünnungsberichte",
+    "Keine belastbaren Werkstattkostendaten"
+  ],
+  "contradictions": []
+}

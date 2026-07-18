@@ -1,0 +1,63 @@
+{
+  "variant": {
+    "make": "Hyundai", "model": "i30", "generation": "PD", "body_type": "kompakt",
+    "engine_name": "1.4 T-GDI", "engine_code": "G4LD", "power_kw": 103,
+    "fuel_type": "benzin", "gearbox": "automatik",
+    "production_start": 2017, "production_end": 2020, "identification_confidence": 82
+  },
+  "strengths": [
+    {
+      "claim": "TÜV-Report: solide Mängelquoten, lange Herstellergarantie wirkt nach",
+      "category": "zuverlaessigkeit", "affected_variants": ["alle Motorisierungen"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.tuev-verband.de/mobilitaet/tuev-report",
+      "source_name": "TÜV Report", "source_type": "B",
+      "publication_date": "2024-11-20", "exact_variant_match": 75, "confidence": 82
+    },
+    {
+      "claim": "Gutes Platzangebot und einfache Bedienung",
+      "category": "alltag", "affected_variants": ["alle Varianten"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.autobild.de/artikel/hyundai-i30-gebrauchtwagen-check",
+      "source_name": "Auto Bild Gebrauchtwagen-Check", "source_type": "C",
+      "publication_date": "2024-05-08", "exact_variant_match": 80, "confidence": 80
+    }
+  ],
+  "known_issues": [
+    {
+      "claim": "Nutzerberichte über ruckelndes 7-Gang-DCT bei Rangiergeschwindigkeit",
+      "category": "zuverlaessigkeit", "affected_variants": ["1.4 T-GDI 7-Gang-DCT"],
+      "production_period": "2017–2019",
+      "severity": 5, "frequency": "unknown",
+      "source_url": "https://www.motor-talk.de/forum/i30-pd-dct-ruckeln",
+      "source_name": "Motor-Talk Forum", "source_type": "D",
+      "publication_date": "2023-10-11", "exact_variant_match": 85, "confidence": 55
+    }
+  ],
+  "recalls": [],
+  "safety_evidence": [
+    {
+      "claim": "Euro NCAP: 5 Sterne (Test 2017)",
+      "category": "sicherheit", "affected_variants": ["alle Varianten"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.euroncap.com/de/results/hyundai/i30/",
+      "source_name": "Euro NCAP", "source_type": "A",
+      "publication_date": "2017-03-01", "exact_variant_match": 90, "confidence": 95,
+      "metric_name": "euro_ncap_sterne", "metric_value": 5
+    }
+  ],
+  "cost_evidence": [
+    {
+      "claim": "Praxisverbrauch ca. 6,2 l/100 km",
+      "category": "kosten", "affected_variants": ["1.4 T-GDI"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/hyundai/i30/",
+      "source_name": "ADAC Ecotest", "source_type": "B",
+      "publication_date": "2024-02-20", "exact_variant_match": 85, "confidence": 85
+    }
+  ],
+  "missing_evidence": [
+    "Keine belastbare Statistik zur Häufigkeit des DCT-Ruckelns — bisher nur Forenberichte"
+  ],
+  "contradictions": []
+}

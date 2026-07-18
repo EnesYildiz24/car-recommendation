@@ -1,0 +1,62 @@
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.db import get_db
+from app.llm.intake import ChatMessage, IntakeResult, run_intake
+from app.models_db import Run
+from app.orchestrator import execute_run
+from app.schemas.requirements import UserRequirements
+
+router = APIRouter(prefix="/api")
+
+
+class IntakeRequest(BaseModel):
+    messages: list[ChatMessage]
+
+
+class RunCreateRequest(BaseModel):
+    requirements: UserRequirements
+
+
+class RunCreateResponse(BaseModel):
+    run_id: str
+
+
+@router.get("/health")
+def health() -> dict:
+    return {"status": "ok"}
+
+
+@router.post("/intake")
+def intake(payload: IntakeRequest) -> IntakeResult:
+    return run_intake(payload.messages)
+
+
+@router.post("/runs", status_code=201)
+def create_run(
+    payload: RunCreateRequest,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> RunCreateResponse:
+    run = Run(requirements=payload.requirements.model_dump(mode="json"))
+    db.add(run)
+    db.commit()
+    background.add_task(execute_run, run.id)
+    return RunCreateResponse(run_id=run.id)
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: str, db: Session = Depends(get_db)) -> dict:
+    run = db.get(Run, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Run nicht gefunden")
+    return {
+        "run_id": run.id,
+        "status": run.status,
+        "error": run.error,
+        "policy_version": run.policy_version,
+        "prefilter_log": run.prefilter_log,
+        "result": run.result,
+        "created_at": run.created_at.isoformat(),
+    }

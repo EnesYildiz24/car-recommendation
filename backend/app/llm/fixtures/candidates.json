@@ -1,0 +1,82 @@
+[
+  {
+    "variant": {
+      "make": "Toyota", "model": "Corolla", "generation": "E210", "body_type": "kompakt",
+      "engine_name": "1.8 Hybrid", "engine_code": "2ZR-FXE", "power_kw": 90,
+      "fuel_type": "hybrid", "gearbox": "automatik",
+      "production_start": 2019, "production_end": 2022, "identification_confidence": 90
+    },
+    "typical_price_min": 15500, "typical_price_max": 19500, "seats": 5,
+    "notes": "Vollhybrid, e-CVT"
+  },
+  {
+    "variant": {
+      "make": "Mazda", "model": "3", "generation": "BP", "body_type": "kompakt",
+      "engine_name": "2.0 Skyactiv-G", "engine_code": "PE-VPS", "power_kw": 90,
+      "fuel_type": "benzin", "gearbox": "automatik",
+      "production_start": 2019, "production_end": 2021, "identification_confidence": 85
+    },
+    "typical_price_min": 14500, "typical_price_max": 18500, "seats": 5,
+    "notes": "Saugmotor mit Mildhybrid"
+  },
+  {
+    "variant": {
+      "make": "VW", "model": "Golf", "generation": "VII", "body_type": "kompakt",
+      "engine_name": "1.4 TSI", "engine_code": "CZCA", "power_kw": 92,
+      "fuel_type": "benzin", "gearbox": "automatik",
+      "production_start": 2014, "production_end": 2017, "identification_confidence": 88
+    },
+    "typical_price_min": 12000, "typical_price_max": 16000, "seats": 5,
+    "notes": "DSG DQ200 (7-Gang, trocken)"
+  },
+  {
+    "variant": {
+      "make": "Hyundai", "model": "i30", "generation": "PD", "body_type": "kompakt",
+      "engine_name": "1.4 T-GDI", "engine_code": "G4LD", "power_kw": 103,
+      "fuel_type": "benzin", "gearbox": "automatik",
+      "production_start": 2017, "production_end": 2020, "identification_confidence": 82
+    },
+    "typical_price_min": 12500, "typical_price_max": 16500, "seats": 5,
+    "notes": "7-Gang-DCT"
+  },
+  {
+    "variant": {
+      "make": "Honda", "model": "Civic", "generation": "X", "body_type": "kompakt",
+      "engine_name": "1.5 VTEC Turbo", "engine_code": "L15B7", "power_kw": 134,
+      "fuel_type": "benzin", "gearbox": "automatik",
+      "production_start": 2017, "production_end": 2020, "identification_confidence": 80
+    },
+    "typical_price_min": 14000, "typical_price_max": 18000, "seats": 5,
+    "notes": "CVT"
+  },
+  {
+    "variant": {
+      "make": "Kia", "model": "Ceed", "generation": "CD", "body_type": "kompakt",
+      "engine_name": "1.4 T-GDI", "engine_code": "G4LD", "power_kw": 103,
+      "fuel_type": "benzin", "gearbox": "automatik",
+      "production_start": 2018, "production_end": 2021, "identification_confidence": 81
+    },
+    "typical_price_min": 12500, "typical_price_max": 16000, "seats": 5,
+    "notes": "7-Gang-DCT"
+  },
+  {
+    "variant": {
+      "make": "BMW", "model": "320i", "generation": "G20", "body_type": "limousine",
+      "engine_name": "2.0 B48", "engine_code": "B48B20", "power_kw": 135,
+      "fuel_type": "benzin", "gearbox": "automatik",
+      "production_start": 2019, "production_end": 2022, "identification_confidence": 85
+    },
+    "typical_price_min": 19500, "typical_price_max": 26500, "seats": 5,
+    "notes": "8-Gang-Automatik"
+  },
+  {
+    "variant": {
+      "make": "Mazda", "model": "3", "generation": "BP", "body_type": "kompakt",
+      "engine_name": "2.0 Skyactiv-G", "engine_code": "PE-VPS", "power_kw": 90,
+      "fuel_type": "benzin", "gearbox": "schaltung",
+      "production_start": 2019, "production_end": 2021, "identification_confidence": 85
+    },
+    "typical_price_min": 13500, "typical_price_max": 17000, "seats": 5,
+    "notes": "6-Gang-Schaltgetriebe"
+  }
+]

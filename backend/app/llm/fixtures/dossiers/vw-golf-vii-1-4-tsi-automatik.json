@@ -1,0 +1,67 @@
+{
+  "variant": {
+    "make": "VW", "model": "Golf", "generation": "VII", "body_type": "kompakt",
+    "engine_name": "1.4 TSI", "engine_code": "CZCA", "power_kw": 92,
+    "fuel_type": "benzin", "gearbox": "automatik",
+    "production_start": 2014, "production_end": 2017, "identification_confidence": 88
+  },
+  "strengths": [
+    {
+      "claim": "Ausgewogenes Fahrwerk und hohe Alltagstauglichkeit",
+      "category": "alltag", "affected_variants": ["alle Varianten"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.auto-motor-und-sport.de/test/vw-golf-7-gebrauchtwagen-check/",
+      "source_name": "auto motor und sport", "source_type": "C",
+      "publication_date": "2023-06-10", "exact_variant_match": 70, "confidence": 82
+    }
+  ],
+  "known_issues": [
+    {
+      "claim": "DSG DQ200 (7-Gang, trocken): Ruckeln, Kupplungsverschleiß bis hin zum Mechatronik- oder Getriebetausch",
+      "category": "zuverlaessigkeit",
+      "affected_variants": ["1.2 TSI DSG", "1.4 TSI DSG DQ200"],
+      "production_period": "2014–2016",
+      "severity": 5, "frequency": "haeufig",
+      "repair_cost_min": 1500, "repair_cost_max": 2800,
+      "source_url": "https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/vw/golf/",
+      "source_name": "ADAC Gebrauchtwagen-Check", "source_type": "B",
+      "publication_date": "2023-05-22", "exact_variant_match": 90, "confidence": 90
+    },
+    {
+      "claim": "Steuerkettenprobleme bei frühen 1.4-TSI-Motoren",
+      "category": "zuverlaessigkeit", "affected_variants": ["1.4 TSI frühe Baujahre"],
+      "production_period": "2014–2015",
+      "severity": 4, "frequency": "gelegentlich",
+      "repair_cost_min": 800, "repair_cost_max": 1800,
+      "source_url": "https://www.autobild.de/artikel/vw-golf-7-gebrauchtwagen-test",
+      "source_name": "Auto Bild Gebrauchtwagen-Test", "source_type": "C",
+      "publication_date": "2023-09-14", "exact_variant_match": 85, "confidence": 80
+    }
+  ],
+  "recalls": [],
+  "safety_evidence": [
+    {
+      "claim": "Euro NCAP: 5 Sterne (Test 2012)",
+      "category": "sicherheit", "affected_variants": ["alle Varianten"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.euroncap.com/de/results/vw/golf/",
+      "source_name": "Euro NCAP", "source_type": "A",
+      "publication_date": "2012-11-01", "exact_variant_match": 90, "confidence": 95,
+      "metric_name": "euro_ncap_sterne", "metric_value": 5
+    }
+  ],
+  "cost_evidence": [
+    {
+      "claim": "Praxisverbrauch ca. 6,0 l/100 km",
+      "category": "kosten", "affected_variants": ["1.4 TSI"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/vw/golf/",
+      "source_name": "ADAC Ecotest", "source_type": "B",
+      "publication_date": "2023-02-01", "exact_variant_match": 85, "confidence": 85
+    }
+  ],
+  "missing_evidence": [],
+  "contradictions": [
+    "Werkstattberichte nennen unterschiedliche Ausfallquoten für das DQ200 nach dem Facelift 2017 — unklar, ab wann die überarbeitete Kupplung verbaut wurde"
+  ]
+}

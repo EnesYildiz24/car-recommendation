@@ -1,0 +1,92 @@
+# Scoring-Policy v1 — gemeinsame Regeln für Benziner, Diesel und Vollhybride.
+# Elektro/PHEV bekommen später eine eigene Policy (Batterie, Laden, Reichweite).
+version: "v1"
+
+# Gewichtung der Score-Dimensionen (Summe = 1.0)
+weights:
+  nutzerpassung: 0.25
+  zuverlaessigkeit: 0.25
+  sicherheit: 0.15
+  laufende_kosten: 0.15
+  alltagstauglichkeit: 0.10
+  preispassung: 0.10
+
+# Wie stark ein Problem je nach berichteter Häufigkeit zählt
+frequency_factors:
+  haeufig: 4.0
+  gelegentlich: 2.5
+  selten: 1.5
+  unknown: 2.0   # unbekannt wird vorsichtig mittig eingeordnet, nie geschätzt
+
+# Vertrauensfaktor je Quellenstufe (D = Foren zählen nur abgeschwächt)
+source_tier_factors:
+  A: 1.0
+  B: 0.9
+  C: 0.7
+  D: 0.4
+
+# Qualitätspunkte je Quellenstufe für den Evidence Score
+source_tier_quality:
+  A: 100
+  B: 80
+  C: 55
+  D: 25
+
+reliability:
+  baseline: 85
+  strength_bonus: 3.0
+  strength_bonus_cap: 15.0
+
+alltag:
+  baseline: 70
+  strength_bonus: 6.0
+  strength_bonus_cap: 20.0
+  issue_penalty_per_severity: 3.0
+
+kosten:
+  baseline: 70
+  strength_bonus: 5.0
+  # Verbrauchsmetrik: 4.0 l/100km ergibt 100 Punkte, je Liter mehr -12
+  verbrauch_ideal: 4.0
+  verbrauch_penalty_per_liter: 12.0
+  verbrauch_weight: 0.6
+  repair_cost_penalty_divisor: 100   # max. Reparaturkosten / 100 = Abzug
+  repair_cost_penalty_cap: 30.0
+
+# Kritische Risikopunkte, die vom Basisscore abgezogen werden
+risk_penalty:
+  min_severity: 4
+  min_variant_match: 60
+  factor: 2.0
+
+hard_gates:
+  min_identification_confidence: 70
+  critical_issue_severity: 5
+  critical_issue_min_variant_match: 80
+  # Foren (D) allein dürfen nie zum Ausschluss führen
+  critical_issue_max_tier: "C"
+  budget_tolerance: 1.05
+  require_safety_evidence: true
+
+# Der Evidence Score fließt NICHT in den Fahrzeugscore ein,
+# er steuert nur den Status der Empfehlung.
+evidence_weights:
+  quellenqualitaet: 0.35
+  variantenuebereinstimmung: 0.25
+  unabhaengige_bestaetigung: 0.15
+  abdeckung: 0.15
+  aktualitaet: 0.10
+
+evidence_status:
+  evidenzgestuetzt: 75
+  vorlaeufig: 50
+  # unter "vorlaeufig" gilt: unzureichende Beweislage,
+  # keine eindeutige Top-Empfehlung möglich
+
+recency:
+  full_score_months: 24
+  zero_score_months: 96
+
+results:
+  max_recommendations: 5
+  min_rejected_shown: 2

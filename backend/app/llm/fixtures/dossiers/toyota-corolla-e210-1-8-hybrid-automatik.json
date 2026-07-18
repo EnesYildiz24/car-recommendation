@@ -1,0 +1,97 @@
+{
+  "variant": {
+    "make": "Toyota", "model": "Corolla", "generation": "E210", "body_type": "kompakt",
+    "engine_name": "1.8 Hybrid", "engine_code": "2ZR-FXE", "power_kw": 90,
+    "fuel_type": "hybrid", "gearbox": "automatik",
+    "production_start": 2019, "production_end": 2022, "identification_confidence": 90
+  },
+  "strengths": [
+    {
+      "claim": "Sehr gute Platzierung in der ADAC Pannenstatistik",
+      "category": "zuverlaessigkeit", "affected_variants": ["1.8 Hybrid"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.adac.de/rund-ums-fahrzeug/unfall-schaeden-panne/pannenstatistik/",
+      "source_name": "ADAC Pannenstatistik", "source_type": "B",
+      "publication_date": "2025-05-10", "exact_variant_match": 85, "confidence": 90
+    },
+    {
+      "claim": "TÜV-Report: deutlich unterdurchschnittliche Mängelquoten",
+      "category": "zuverlaessigkeit", "affected_variants": ["alle Motorisierungen"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.tuev-verband.de/mobilitaet/tuev-report",
+      "source_name": "TÜV Report", "source_type": "B",
+      "publication_date": "2024-11-20", "exact_variant_match": 80, "confidence": 88
+    },
+    {
+      "claim": "Sehr niedriger Verbrauch im Stadtverkehr dank Vollhybrid",
+      "category": "kosten", "affected_variants": ["1.8 Hybrid"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.autobild.de/artikel/toyota-corolla-hybrid-dauertest",
+      "source_name": "Auto Bild Dauertest", "source_type": "C",
+      "publication_date": "2023-08-15", "exact_variant_match": 90, "confidence": 85
+    }
+  ],
+  "known_issues": [
+    {
+      "claim": "Kofferraum kleiner als der Klassendurchschnitt",
+      "category": "alltag", "affected_variants": ["Limousine und Schrägheck"],
+      "severity": 2, "frequency": "unknown",
+      "source_url": "https://www.auto-motor-und-sport.de/test/toyota-corolla-hybrid-test/",
+      "source_name": "auto motor und sport", "source_type": "C",
+      "publication_date": "2024-02-12", "exact_variant_match": 75, "confidence": 80
+    },
+    {
+      "claim": "Erhöhte Geräuschentwicklung bei starker Beschleunigung (e-CVT)",
+      "category": "alltag", "affected_variants": ["1.8 Hybrid"],
+      "severity": 2, "frequency": "haeufig",
+      "source_url": "https://www.autobild.de/artikel/toyota-corolla-hybrid-dauertest",
+      "source_name": "Auto Bild Dauertest", "source_type": "C",
+      "publication_date": "2023-08-15", "exact_variant_match": 90, "confidence": 82
+    },
+    {
+      "claim": "Vereinzelt entladene 12V-Batterie bei frühen Exemplaren nach langer Standzeit",
+      "category": "zuverlaessigkeit", "affected_variants": ["Baujahre 2019–2020"],
+      "production_period": "2019–2020",
+      "severity": 2, "frequency": "selten",
+      "source_url": "https://www.motor-talk.de/forum/corolla-e210-12v-batterie",
+      "source_name": "Motor-Talk Forum", "source_type": "D",
+      "publication_date": "2023-04-02", "exact_variant_match": 70, "confidence": 60
+    }
+  ],
+  "recalls": [],
+  "safety_evidence": [
+    {
+      "claim": "Euro NCAP: 5 Sterne (Test 2019)",
+      "category": "sicherheit", "affected_variants": ["alle Varianten"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.euroncap.com/de/results/toyota/corolla/",
+      "source_name": "Euro NCAP", "source_type": "A",
+      "publication_date": "2019-09-01", "exact_variant_match": 95, "confidence": 95,
+      "metric_name": "euro_ncap_sterne", "metric_value": 5
+    }
+  ],
+  "cost_evidence": [
+    {
+      "claim": "Praxisverbrauch im ADAC Ecotest ca. 4,5 l/100 km",
+      "category": "kosten", "affected_variants": ["1.8 Hybrid"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/toyota/corolla/",
+      "source_name": "ADAC Ecotest", "source_type": "B",
+      "publication_date": "2024-03-01", "exact_variant_match": 85, "confidence": 90,
+      "metric_name": "verbrauch_l_100km", "metric_value": 4.5
+    },
+    {
+      "claim": "Unterdurchschnittliche Wartungs- und Werkstattkosten",
+      "category": "kosten", "affected_variants": ["1.8 Hybrid"],
+      "severity": 1, "frequency": "unknown",
+      "source_url": "https://www.auto-motor-und-sport.de/vergleichstest/kompaktklasse-kosten/",
+      "source_name": "auto motor und sport", "source_type": "C",
+      "publication_date": "2024-06-01", "exact_variant_match": 75, "confidence": 78
+    }
+  ],
+  "missing_evidence": [
+    "Langzeitdaten zur Hybridbatterie jenseits von 200.000 km",
+    "Belastbare Häufigkeitsdaten zum 12V-Batterieproblem"
+  ],
+  "contradictions": []
+}

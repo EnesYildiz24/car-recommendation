@@ -1,0 +1,108 @@
+"""Chatbasierte Bedarfsermittlung.
+
+Der Chat schlägt keine Fahrzeuge vor — er erfasst erst das vollständige
+Anforderungsprofil und liefert es strukturiert zurück. Die Bestätigung
+("Darf ich damit die Recherche starten?") übernimmt das Frontend.
+"""
+
+from pydantic import BaseModel
+
+from app.config import settings
+from app.llm.client import get_client, is_mock
+from app.schemas.requirements import UserRequirements
+
+
+class ChatMessage(BaseModel):
+    role: str  # "user" | "assistant"
+    content: str
+
+
+class IntakeResult(BaseModel):
+    complete: bool
+    reply: str
+    requirements: UserRequirements | None = None
+
+
+SYSTEM_PROMPT = """Du bist ein Berater für den Gebrauchtwagenkauf in Deutschland.
+Deine einzige Aufgabe in diesem Gespräch: das Anforderungsprofil vollständig erfassen.
+Schlage noch KEINE Fahrzeuge vor.
+
+Erfrage nacheinander (eine Frage pro Nachricht, freundlich und kurz):
+1. maximales Budget, 2. jährliche Kilometerleistung, 3. Stadt-/Autobahnanteil,
+4. Anzahl der Personen, 5. gewünschte Fahrzeuggröße, 6. Automatik oder Schaltung,
+7. Kraftstoffpräferenz, 8. wichtigste Prioritäten, 9. Risikotoleranz,
+10. geplante Haltedauer, 11. notwendige Ausstattung, 12. absolute Ausschlusskriterien.
+
+Unterscheide harte Bedingungen (müssen erfüllt sein) von weichen Wünschen.
+Wenn alle Informationen vorliegen, setze complete=true, fasse das Profil in
+reply zusammen und fülle requirements vollständig aus. Rate niemals Werte,
+die der Nutzer nicht genannt hat — frage nach."""
+
+
+# Verkürzter Fragenkatalog für den Mock-Modus (ohne API-Key).
+MOCK_QUESTIONS = [
+    "Wie hoch ist dein maximales Budget in Euro?",
+    "Wie viele Kilometer fährst du ungefähr pro Jahr, und wie verteilt sich das auf Stadt und Autobahn?",
+    "Wie viele Personen fahren regelmäßig mit, und welche Fahrzeuggröße schwebt dir vor?",
+    "Automatik oder Schaltung? Und gibt es eine Kraftstoffpräferenz?",
+    "Was sind deine wichtigsten Prioritäten (z. B. Zuverlässigkeit, Sicherheit, niedrige Kosten) und wie risikobereit bist du bei bekannten Schwachstellen?",
+]
+
+MOCK_REQUIREMENTS = UserRequirements(
+    budget_max=18000,
+    annual_km=15000,
+    usage_city_percent=70,
+    usage_highway_percent=30,
+    passengers=5,
+    body_types=["kompakt", "limousine"],
+    fuel_preferences=["benzin", "hybrid"],
+    gearbox_preferences=["automatik"],
+    minimum_year=2015,
+    maximum_mileage=100000,
+    must_have_features=["sitzheizung"],
+    excluded_features=["cabrio"],
+    hard_constraints=["maximal 18.000 €", "mindestens fünf Sitzplätze", "Automatik"],
+    priorities={"zuverlaessigkeit": 1, "sicherheit": 2, "laufende_kosten": 3},
+    risk_tolerance="niedrig",
+    planned_holding_years=6,
+)
+
+
+def _mock_intake(messages: list[ChatMessage]) -> IntakeResult:
+    user_turns = sum(1 for m in messages if m.role == "user")
+    if user_turns < len(MOCK_QUESTIONS):
+        return IntakeResult(complete=False, reply=MOCK_QUESTIONS[user_turns])
+    req = MOCK_REQUIREMENTS
+    summary = (
+        "Hinweis: Mock-Modus ohne API-Key — ich verwende ein Beispielprofil.\n\n"
+        f"Ich suche für dich:\n"
+        f"Budget: maximal {req.budget_max} €\n"
+        f"Nutzung: {req.usage_city_percent} % Stadt, {req.usage_highway_percent} % Autobahn\n"
+        f"Fahrleistung: {req.annual_km} km/Jahr\n"
+        f"Getriebe: Automatik\n"
+        f"Prioritäten: Zuverlässigkeit, Sicherheit, niedrige laufende Kosten"
+    )
+    return IntakeResult(complete=True, reply=summary, requirements=req)
+
+
+GREETING = (
+    "Hallo! Ich helfe dir, das passende Gebrauchtwagenmodell zu finden. "
+    "Zuerst ein paar Fragen zu deinen Anforderungen. "
+    "Wie hoch ist dein maximales Budget in Euro?"
+)
+
+
+def run_intake(messages: list[ChatMessage]) -> IntakeResult:
+    if is_mock():
+        return _mock_intake(messages)
+    if not messages:
+        return IntakeResult(complete=False, reply=GREETING)
+
+    client = get_client()
+    response = client.responses.parse(
+        model=settings.openai_model,
+        instructions=SYSTEM_PROMPT,
+        input=[{"role": m.role, "content": m.content} for m in messages],
+        text_format=IntakeResult,
+    )
+    return response.output_parsed

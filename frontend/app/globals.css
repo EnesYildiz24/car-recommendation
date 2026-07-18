@@ -1,0 +1,270 @@
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1a202c;
+  --muted: #5a6472;
+  --border: #e2e6eb;
+  --accent: #1f6f43;
+  --accent-soft: #e6f4ec;
+  --warn: #a33f3f;
+  --warn-soft: #faecec;
+  --info-soft: #eef2f7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c;
+    --surface: #1d222a;
+    --text: #e8ebef;
+    --muted: #9aa5b1;
+    --border: #313944;
+    --accent: #58b98a;
+    --accent-soft: #1e3229;
+    --warn: #d98282;
+    --warn-soft: #382426;
+    --info-soft: #242b35;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+}
+
+main {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.subtitle {
+  color: var(--muted);
+  margin-bottom: 2rem;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+/* Chat */
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+.msg {
+  max-width: 85%;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  white-space: pre-wrap;
+}
+
+.msg.user {
+  align-self: flex-end;
+  background: var(--accent-soft);
+}
+
+.msg.assistant {
+  align-self: flex-start;
+  background: var(--info-soft);
+}
+
+.chat-input {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.chat-input input {
+  flex: 1;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 1rem;
+}
+
+button {
+  padding: 0.65rem 1.1rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Fortschritt */
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.step {
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--info-soft);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.step.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.step.done {
+  color: var(--accent);
+}
+
+/* Ergebnis */
+.result-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.score-big {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.badge.green { background: var(--accent-soft); color: var(--accent); }
+.badge.red { background: var(--warn-soft); color: var(--warn); }
+.badge.grey { background: var(--info-soft); color: var(--muted); }
+
+.subscores {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.5rem;
+  margin: 0.9rem 0;
+}
+
+.subscore {
+  background: var(--info-soft);
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.subscore b { display: block; font-size: 1.05rem; }
+
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 0.75rem 0;
+}
+
+@media (max-width: 640px) {
+  .cols { grid-template-columns: 1fr; }
+}
+
+ul.plain {
+  list-style: none;
+}
+
+ul.plain li {
+  padding: 0.15rem 0;
+  font-size: 0.92rem;
+}
+
+.pos li::before { content: "+ "; color: var(--accent); font-weight: 700; }
+.neg li::before { content: "– "; color: var(--warn); font-weight: 700; }
+
+.section-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin-bottom: 0.3rem;
+}
+
+.sources {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.sources a { color: inherit; }
+
+.links a {
+  display: inline-block;
+  margin: 0.25rem 0.5rem 0 0;
+  font-size: 0.9rem;
+  color: var(--accent);
+}
+
+details {
+  margin-top: 0.75rem;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.error {
+  color: var(--warn);
+}
+
+.hint {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.confirm-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0 1rem;
+  font-size: 0.95rem;
+}
+
+.confirm-table td {
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.confirm-table td:first-child {
+  color: var(--muted);
+  width: 40%;
+}

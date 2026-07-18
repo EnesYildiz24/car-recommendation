@@ -1,0 +1,56 @@
+from pydantic import BaseModel
+
+from app.schemas.vehicle import VehicleVariant
+
+
+class SubScores(BaseModel):
+    nutzerpassung: float
+    zuverlaessigkeit: float
+    sicherheit: float
+    laufende_kosten: float
+    alltagstauglichkeit: float
+    preispassung: float
+
+
+class EvidenceBreakdown(BaseModel):
+    quellenqualitaet: float
+    variantenuebereinstimmung: float
+    unabhaengige_bestaetigung: float
+    abdeckung: float
+    aktualitaet: float
+    total: float
+    # evidenzgestuetzt | vorlaeufig | unzureichend
+    status: str
+
+
+class SourceRef(BaseModel):
+    name: str
+    url: str
+    tier: str
+
+
+class ScoredCandidate(BaseModel):
+    variant: VehicleVariant
+    total_score: float
+    base_score: float
+    risk_penalty: float
+    subscores: SubScores
+    evidence: EvidenceBreakdown
+    strengths: list[str] = []
+    risks: list[str] = []
+    avoid: list[str] = []  # zu vermeidende Motor-/Baujahrkombinationen
+    fit_explanation: str = ""
+    missing_evidence: list[str] = []
+    contradictions: list[str] = []
+    sources: list[SourceRef] = []
+    search_links: list[str] = []
+    check_points: list[str] = []  # Prüfpunkte für die Besichtigung
+    excluded: bool = False
+    exclusion_reasons: list[str] = []
+
+
+class RunResult(BaseModel):
+    recommendations: list[ScoredCandidate]
+    rejected: list[ScoredCandidate]
+    prefilter_log: list[str] = []
+    policy_version: str
