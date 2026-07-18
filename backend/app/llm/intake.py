@@ -68,10 +68,20 @@ MOCK_REQUIREMENTS = UserRequirements(
 )
 
 
+MOCK_HINT = (
+    "⚠️ Demo-Modus: Es ist kein OpenAI-API-Key konfiguriert. Ich stelle die "
+    "Fragen, um den Ablauf zu zeigen, verwende am Ende aber ein festes "
+    "Beispielprofil (18.000 €, Automatik) — deine Antworten werden nicht "
+    "ausgewertet. Für echte Auswertung: OPENAI_API_KEY setzen und "
+    "MOCK_LLM=false.\n\n"
+)
+
+
 def _mock_intake(messages: list[ChatMessage]) -> IntakeResult:
     user_turns = sum(1 for m in messages if m.role == "user")
     if user_turns < len(MOCK_QUESTIONS):
-        return IntakeResult(complete=False, reply=MOCK_QUESTIONS[user_turns])
+        hint = MOCK_HINT if user_turns == 0 else ""
+        return IntakeResult(complete=False, reply=hint + MOCK_QUESTIONS[user_turns])
     req = MOCK_REQUIREMENTS
     summary = (
         "Hinweis: Mock-Modus ohne API-Key — ich verwende ein Beispielprofil.\n\n"
