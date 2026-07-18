@@ -12,9 +12,12 @@ class Settings(BaseSettings):
     mock_llm: bool = False
 
     anthropic_api_key: str | None = None
-    anthropic_model: str = "claude-opus-4-8"
+    # Bewusst das günstige Modell als Standard — teurere Modelle nur nach
+    # expliziter Entscheidung des Betreibers per ANTHROPIC_MODEL setzen.
+    anthropic_model: str = "claude-haiku-4-5"
     openai_api_key: str | None = None
-    openai_model: str = "gpt-5"
+    # Günstiges Modell als Standard — siehe anthropic_model oben.
+    openai_model: str = "gpt-5-mini"
 
     dossier_max_age_days: int = 90
     # Obergrenze für Websuchen pro Fahrzeugvariante (Kostenkontrolle)
