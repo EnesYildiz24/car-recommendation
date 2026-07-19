@@ -1,20 +1,25 @@
-"""Extrahiert Fahrzeug-Identifikation und Eckdaten (Preis, Laufleistung,
-Erstzulassung) aus einem frei eingefügten Gebrauchtwagen-Inserat."""
+"""Identifiziert die Fahrzeugvariante aus einem frei eingefügten
+Gebrauchtwagen-Inserat. Preis/Laufleistung/Erstzulassung/Verkäufertyp
+kommen NICHT von hier — die extrahiert app/scoring/listing_extraction.py
+per Regex, deterministisch und ohne Halluzinationsrisiko. Die KI wird nur
+noch für das gebraucht, was echtes Weltwissen erfordert: Marke/Modell/
+Generation/Motor aus einer meist unvollständigen Beschreibung ableiten."""
 
 import logging
 import time
 
 from app.config import settings
 from app.llm.client import anthropic_structured, get_anthropic_client, get_client, resolve_provider
-from app.schemas.listing import ListingFacts
+from app.schemas.listing import VariantIdentification
 from app.schemas.vehicle import VehicleVariant
 
 logger = logging.getLogger(__name__)
 
 
 PROMPT = """Du bist ein Experte für den deutschen Gebrauchtwagenmarkt.
-Analysiere das folgende Gebrauchtwagen-Inserat und identifiziere Fahrzeug
-und Eckdaten so genau wie möglich.
+Identifiziere aus dem folgenden Gebrauchtwagen-Inserat die Fahrzeugvariante
+so genau wie möglich. Ignoriere Preis, Kilometerstand, Erstzulassungsdatum
+und Verkäufertyp — die werden hier nicht gebraucht.
 
 Regeln:
 - variant: identifiziere Marke, Modell, Generation, Motorname (falls
@@ -26,29 +31,21 @@ Regeln:
 - identification_confidence (0-100): wie sicher du Marke/Modell/Motor/
   Getriebe aus dem Text bestimmen konntest. Bei Unklarheit niedrig
   ansetzen, nicht raten und trotzdem hoch angeben.
-- price: Angebotspreis in Euro (nur Zahl, ohne Zusatzkosten/Überführung).
-- mileage_km: Kilometerstand.
-- first_registration_year: Jahr der Erstzulassung (4-stellig).
-- seller_type: privat | haendler | unbekannt.
-- Steht ein Wert nicht im Text: null eintragen und in extraction_notes
-  vermerken. Niemals schätzen oder erfinden.
+- extraction_notes: Unklarheiten bei der Identifikation vermerken (z. B.
+  "Motorcode nicht angegeben"). Niemals Werte erfinden.
 - WICHTIG: Du hast keinen Zugriff auf Links — eine URL im Text ist nur
-  eine Zeichenkette, kein abrufbarer Inhalt. Enthält der Text kaum mehr
-  als einen Link (z. B. nur ein Modellname in der URL, aber keine
-  echten Angaben zu Preis/Kilometerstand/Erstzulassung im Fließtext),
-  dann price/mileage_km/first_registration_year = null setzen und in
-  extraction_notes vermerken, dass der Text keine verwertbaren Eckdaten
-  enthielt. NIEMALS Preis, Kilometerstand oder Baujahr aus der URL-
-  Struktur, dem Modellnamen oder allgemeinem Wissen über das Modell
-  ableiten oder schätzen.
+  eine Zeichenkette, kein abrufbarer Inhalt. Enthält der Text nur eine
+  URL ohne Fließtext, darfst du das Fahrzeug höchstens aus den Wörtern
+  in der URL selbst identifizieren (z. B. Modellname im Pfad) und musst
+  identification_confidence entsprechend niedrig ansetzen.
 
 Inserat:
 {listing_text}"""
 
 
-def _mock_listing_facts(listing_text: str) -> ListingFacts:
+def _mock_variant(listing_text: str) -> VariantIdentification:
     if "golf" in listing_text.lower():
-        return ListingFacts(
+        return VariantIdentification(
             variant=VehicleVariant(
                 make="VW",
                 model="Golf",
@@ -63,12 +60,8 @@ def _mock_listing_facts(listing_text: str) -> ListingFacts:
                 production_end=2017,
                 identification_confidence=85,
             ),
-            price=12500,
-            mileage_km=68000,
-            first_registration_year=2015,
-            seller_type="haendler",
         )
-    return ListingFacts(
+    return VariantIdentification(
         variant=VehicleVariant(
             make="Unbekannt",
             model="Unbekannt",
@@ -84,36 +77,36 @@ def _mock_listing_facts(listing_text: str) -> ListingFacts:
     )
 
 
-def extract_listing_facts(listing_text: str) -> ListingFacts:
+def identify_variant(listing_text: str) -> VariantIdentification:
     provider = resolve_provider()
     if provider == "mock":
-        return _mock_listing_facts(listing_text)
+        return _mock_variant(listing_text)
 
     prompt = PROMPT.format(listing_text=listing_text)
 
     if provider == "anthropic":
         client = get_anthropic_client()
-        facts = anthropic_structured(
+        result = anthropic_structured(
             client,
             model=settings.anthropic_model,
-            max_tokens=2048,
-            schema_model=ListingFacts,
+            max_tokens=1024,
+            schema_model=VariantIdentification,
             messages=[{"role": "user", "content": prompt}],
-            tool_name="listing_facts",
+            tool_name="variant_identification",
         )
-        if facts is None:
-            raise RuntimeError("Inserat-Extraktion lieferte kein gültiges Ergebnis")
-        return facts
+        if result is None:
+            raise RuntimeError("Fahrzeug-Identifikation lieferte kein gültiges Ergebnis")
+        return result
 
     client = get_client()
     started = time.monotonic()
     response = client.responses.parse(
         model=settings.openai_model,
         input=prompt,
-        text_format=ListingFacts,
+        text_format=VariantIdentification,
     )
     logger.info(
-        "OpenAI 'listing_facts': %.1fs | model=%s | tokens in=%d out=%d",
+        "OpenAI 'variant_identification': %.1fs | model=%s | tokens in=%d out=%d",
         time.monotonic() - started,
         settings.openai_model,
         response.usage.input_tokens,

@@ -13,6 +13,17 @@ from app.schemas.vehicle import VehicleVariant
 SellerType = Literal["privat", "haendler", "unbekannt"]
 
 
+class VariantIdentification(BaseModel):
+    """Was die KI aus dem Inserat beiträgt — nur die Fahrzeug-Identifikation,
+    die echtes Weltwissen braucht (Generation/Motor/Bauzeitraum). Preis,
+    Laufleistung, Erstzulassung und Verkäufertyp kommen per Regex aus dem
+    Text (app/scoring/listing_extraction.py) — dafür braucht es keine KI,
+    und Regex kann diese Werte prinzipbedingt nicht erfinden."""
+
+    variant: VehicleVariant
+    extraction_notes: list[str] = []
+
+
 class ListingFacts(BaseModel):
     variant: VehicleVariant
     price: int | None = None

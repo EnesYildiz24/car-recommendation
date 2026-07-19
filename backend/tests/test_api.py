@@ -129,6 +129,8 @@ def test_listing_check_mock_mode():
         assert result["listing_facts"]["variant"]["make"] == "VW"
         assert result["listing_facts"]["price"] == 12500
         assert result["listing_facts"]["mileage_km"] == 68000
+        assert result["listing_facts"]["first_registration_year"] == 2015
+        assert result["listing_facts"]["seller_type"] == "haendler"
 
         # Das DSG-Problem (production_period 2014–2016, severity 5) betrifft
         # exakt den gemeldeten Erstzulassungsjahrgang 2015.

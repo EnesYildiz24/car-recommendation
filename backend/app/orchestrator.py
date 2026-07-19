@@ -22,17 +22,18 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import SessionLocal
 from app.llm.candidates import generate_candidates
-from app.llm.listing import extract_listing_facts
+from app.llm.listing import identify_variant
 from app.llm.research import research_variant
 from app.models_db import CandidateCache, DossierCache, Run
 from app.prefilter import prefilter
-from app.schemas.listing import ListingCheckResult
+from app.schemas.listing import ListingCheckResult, ListingFacts
 from app.schemas.requirements import UserRequirements
 from app.schemas.results import RunResult, SourceRef
 from app.schemas.vehicle import CandidateVariant, VehicleDossier, VehicleVariant
 from app.scoring.engine import avoid_list, check_points, rank_candidates, score_candidate
 from app.scoring.evidence import compute_evidence
 from app.scoring.listing import mileage_assessment, relevant_claims, seller_questions
+from app.scoring.listing_extraction import extract_listing_numbers
 from app.scoring.policy import load_policy
 
 logger = logging.getLogger(__name__)
@@ -207,7 +208,16 @@ def check_listing(listing_text: str) -> ListingCheckResult:
     db = SessionLocal()
     try:
         policy = load_policy()
-        facts = extract_listing_facts(listing_text)
+        numbers = extract_listing_numbers(listing_text)
+        variant_id = identify_variant(listing_text)
+        facts = ListingFacts(
+            variant=variant_id.variant,
+            price=numbers.price,
+            mileage_km=numbers.mileage_km,
+            first_registration_year=numbers.first_registration_year,
+            seller_type=numbers.seller_type,
+            extraction_notes=variant_id.extraction_notes + numbers.notes,
+        )
         dossier = _get_or_research_dossier(db, facts.variant)
 
         today = date.today()
