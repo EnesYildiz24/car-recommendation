@@ -38,6 +38,7 @@ const PRIORITIES = [
   { key: "zuverlaessigkeit", label: "Zuverlässigkeit" },
   { key: "sicherheit", label: "Sicherheit" },
   { key: "laufende_kosten", label: "Niedrige laufende Kosten" },
+  { key: "fahrspass", label: "Fahrspaß / Leistung" },
 ];
 
 const RISK_LEVELS = [

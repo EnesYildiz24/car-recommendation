@@ -3,7 +3,9 @@
 version: "v1"
 
 # Gewichtung der Score-Dimensionen (Summe = 1.0) — Basiswerte, bevor
-# Nutzerprioritäten (siehe priority_boost) angewendet werden.
+# Nutzerprioritäten (siehe priority_boost) angewendet werden. fahrspass
+# startet bei 0: PS/Leistung soll niemandem aufgezwungen werden, der es
+# nicht explizit priorisiert (siehe _effective_weights in engine.py).
 weights:
   nutzerpassung: 0.25
   zuverlaessigkeit: 0.25
@@ -11,16 +13,19 @@ weights:
   laufende_kosten: 0.15
   alltagstauglichkeit: 0.10
   preispassung: 0.10
+  fahrspass: 0.0
 
-# Nutzer können bis zu 3 Dimensionen priorisieren (Formular: Zuverlässigkeit/
-# Sicherheit/Laufende Kosten, Rang 1 = wichtigste). Der Bonus wird auf die
-# jeweilige Basisgewichtung addiert, danach wird auf Summe=1.0 renormiert —
-# so bleibt die Rangfolge auch bei mehreren Prioritäten nachvollziehbar,
-# ohne dass eine einzelne Priorität die anderen Dimensionen auf 0 drückt.
+# Nutzer können bis zu 4 Dimensionen priorisieren (Formular: Zuverlässigkeit/
+# Sicherheit/Laufende Kosten/Fahrspaß, Rang 1 = wichtigste). Der Bonus wird
+# auf die jeweilige Basisgewichtung addiert und den NICHT priorisierten
+# Dimensionen proportional entzogen (nicht per simpler Renormierung) — so
+# steigt jede priorisierte Dimension garantiert über ihren Basiswert, auch
+# wenn gleichzeitig andere Dimensionen hoch priorisiert sind.
 priority_boost:
   rank_1: 0.12
   rank_2: 0.06
   rank_3: 0.03
+  rank_4: 0.015
 
 # Wie stark ein Problem je nach berichteter Häufigkeit zählt
 frequency_factors:

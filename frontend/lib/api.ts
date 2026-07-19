@@ -22,6 +22,7 @@ export interface SubScores {
   laufende_kosten: number;
   alltagstauglichkeit: number;
   preispassung: number;
+  fahrspass: number;
 }
 
 export interface EvidenceBreakdown {

@@ -10,6 +10,10 @@ class SubScores(BaseModel):
     laufende_kosten: float
     alltagstauglichkeit: float
     preispassung: float
+    # Nur relevant, wenn der Nutzer diese Priorität explizit setzt (Basis-
+    # gewicht 0) — reine Leistung (power_kw), kein Auspuffklang o. Ä.,
+    # dafür gibt es keine Datenquelle.
+    fahrspass: float
 
 
 class EvidenceBreakdown(BaseModel):

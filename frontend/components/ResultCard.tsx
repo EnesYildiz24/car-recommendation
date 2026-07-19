@@ -79,6 +79,7 @@ const SUBSCORE_LABELS: Record<string, string> = {
   laufende_kosten: "Laufende Kosten",
   alltagstauglichkeit: "Alltagstauglichkeit",
   preispassung: "Preispassung",
+  fahrspass: "Fahrspaß",
 };
 
 export function variantTitle(c: ScoredCandidate): string {

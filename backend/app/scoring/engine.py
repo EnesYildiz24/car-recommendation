@@ -187,6 +187,17 @@ def _fit_score(req: UserRequirements, cand: CandidateVariant) -> tuple[float, st
     return score, " ".join(sentences)
 
 
+def _fahrspass_score(cand: CandidateVariant) -> float:
+    """Reine Leistung (power_kw) als Näherung für Fahrspaß — kein
+    Auspuffklang o. Ä., dafür gibt es keine belastbare Datenquelle.
+    Nur relevant, wenn der Nutzer diese Priorität explizit setzt
+    (Basisgewicht 0 in der Policy), daher kein Boni-System nötig."""
+    kw = cand.variant.power_kw
+    if kw is None:
+        return 50.0
+    return _clamp(kw * 0.4)  # 250 kW (≈340 PS) -> 100 Punkte
+
+
 def _price_score(req: UserRequirements, cand: CandidateVariant) -> float:
     if not (cand.typical_price_min and cand.typical_price_max):
         return 60.0
@@ -303,6 +314,7 @@ def score_candidate(
         laufende_kosten=round(_cost_score(dossier, policy), 1),
         alltagstauglichkeit=round(_alltag_score(dossier, policy), 1),
         preispassung=round(_price_score(req, cand), 1),
+        fahrspass=round(_fahrspass_score(cand), 1),
     )
     w = _effective_weights(req, policy)
     base = (
@@ -312,6 +324,7 @@ def score_candidate(
         + subscores.laufende_kosten * w["laufende_kosten"]
         + subscores.alltagstauglichkeit * w["alltagstauglichkeit"]
         + subscores.preispassung * w["preispassung"]
+        + subscores.fahrspass * w["fahrspass"]
     )
     # Endscore aus den gerundeten Anzeigwerten, damit die Rechnung
     # base_score − risk_penalty für den Nutzer exakt nachvollziehbar ist.
