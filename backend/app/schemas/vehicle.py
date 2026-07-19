@@ -2,7 +2,7 @@ import re
 from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from app.schemas.evidence import EvidenceClaim
 
@@ -45,6 +45,7 @@ class VehicleVariant(BaseModel):
     production_end: int | None = None
     identification_confidence: int = Field(ge=0, le=100)
 
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def variant_key(self) -> str:
         raw = f"{self.make}-{self.model}-{self.generation}-{self.engine_name}-{self.gearbox}"

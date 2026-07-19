@@ -11,6 +11,7 @@ export interface VehicleVariant {
   power_kw: number | null;
   production_start: number;
   production_end: number | null;
+  variant_key: string;
 }
 
 export interface SubScores {
@@ -56,11 +57,13 @@ export interface ScoredCandidate {
   check_points: string[];
   excluded: boolean;
   exclusion_reasons: string[];
+  researched: boolean;
 }
 
 export interface RunResult {
   recommendations: ScoredCandidate[];
   rejected: ScoredCandidate[];
+  unresearched: ScoredCandidate[];
   prefilter_log: string[];
   policy_version: string;
 }
@@ -90,4 +93,8 @@ export async function getRun(runId: string): Promise<RunStatus> {
   const res = await fetch(`${API_BASE}/api/runs/${runId}`, { cache: "no-store" });
   if (!res.ok) throw new Error(`API-Fehler ${res.status}`);
   return res.json();
+}
+
+export function researchVariant(runId: string, variantKey: string): Promise<RunResult> {
+  return post(`/api/runs/${runId}/research/${encodeURIComponent(variantKey)}`, {});
 }

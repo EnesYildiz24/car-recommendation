@@ -1,7 +1,15 @@
 """Zentraler Orchestrator: führt einen Recommendation Run durch.
 
-Statusmodell: profil → kandidaten → recherche → scoring → ergebnis
-(bei Fehlern: fehler). Jeder Zwischenschritt wird persistiert.
+Zweistufig, damit nur recherchiert wird, was den Nutzer wirklich
+interessiert (Kostenkontrolle):
+
+1. execute_candidates_stage: Kandidaten erzeugen, vorfiltern, provisorisch
+   bewerten (nur Nutzerpassung/Preis — kostet keine Websuche). Der Run
+   bleibt im Status "kandidaten_bereit" zum Durchstöbern.
+2. execute_variant_research: recherchiert EIN Fahrzeug auf Klick und
+   aktualisiert dessen Eintrag im gespeicherten Ergebnis.
+
+Statusmodell: profil → kandidaten → kandidaten_bereit (bei Fehlern: fehler).
 """
 
 import logging
@@ -16,6 +24,7 @@ from app.llm.research import research_variant
 from app.models_db import DossierCache, Run
 from app.prefilter import prefilter
 from app.schemas.requirements import UserRequirements
+from app.schemas.results import RunResult
 from app.schemas.vehicle import CandidateVariant, VehicleDossier
 from app.scoring.engine import rank_candidates, score_candidate
 from app.scoring.policy import load_policy
@@ -63,7 +72,7 @@ def _set_status(db: Session, run: Run, status: str) -> None:
     logger.info("Run %s: Status %s", run.id, status)
 
 
-def execute_run(run_id: str) -> None:
+def execute_candidates_stage(run_id: str) -> None:
     db = SessionLocal()
     try:
         run = db.get(Run, run_id)
@@ -80,41 +89,78 @@ def execute_run(run_id: str) -> None:
         run.prefilter_log = prefilter_log
         db.commit()
 
-        _set_status(db, run, "recherche")
-        # Kostenkontrolle: Websuche pro Variante ist der teuerste Schritt im
-        # ganzen Run (siehe research_max_candidates-Kommentar in config.py).
-        # Ergebnis bleibt trotzdem 3–5 Empfehlungen, also reicht eine
-        # begrenzte, aber großzügige Forschungs-Batch.
-        to_research = kept[: settings.research_max_candidates]
-        skipped = kept[settings.research_max_candidates :]
-        if skipped:
-            prefilter_log.extend(
-                f"{c.variant.display_name} — Recherche-Kontingent erschöpft "
-                f"(nur die ersten {settings.research_max_candidates} Kandidaten recherchiert)"
-                for c in skipped
-            )
-            run.prefilter_log = prefilter_log
-            db.commit()
-        dossiers = [(cand, _get_or_research_dossier(db, cand)) for cand in to_research]
-        run.dossier_keys = [cand.variant.variant_key for cand, _ in dossiers]
-        db.commit()
-
-        _set_status(db, run, "scoring")
+        # Provisorische Bewertung ohne Recherche — Nutzerpassung/Preis sind
+        # deterministisch aus dem Anforderungsprofil ableitbar, alles
+        # Evidenzbasierte (Zuverlässigkeit/Sicherheit/Kosten) bleibt bis zur
+        # echten Recherche auf neutralem Basiswert stehen.
         today = date.today()
         scored = [
-            score_candidate(req, cand, dossier, policy, reference_date=today)
-            for cand, dossier in dossiers
+            score_candidate(
+                req,
+                cand,
+                VehicleDossier(variant=cand.variant),
+                policy,
+                reference_date=today,
+                researched=False,
+            )
+            for cand in kept
         ]
         result = rank_candidates(scored, policy, prefilter_log)
         run.result = result.model_dump(mode="json")
-        _set_status(db, run, "ergebnis")
+        _set_status(db, run, "kandidaten_bereit")
     except Exception:
-        logger.exception("Run %s fehlgeschlagen", run_id)
+        logger.exception("Run %s (Kandidatenstufe) fehlgeschlagen", run_id)
         db.rollback()
         run = db.get(Run, run_id)
         if run is not None:
             run.status = "fehler"
-            run.error = "Interner Fehler bei der Recherche oder Bewertung"
+            run.error = "Interner Fehler bei der Kandidatengenerierung"
             db.commit()
+    finally:
+        db.close()
+
+
+def research_and_rescore_variant(run_id: str, variant_key: str) -> RunResult | None:
+    """Recherchiert EIN Fahrzeug und schreibt das aktualisierte Ergebnis in
+    den Run zurück. Läuft synchron im Request — Tavily + ein Extraktions-Call
+    brauchen Sekunden bis niedrige Zehnersekunden, keine offene
+    Agentenschleife mehr wie bei der providereigenen Websuche."""
+    db = SessionLocal()
+    try:
+        run = db.get(Run, run_id)
+        if run is None or run.result is None or run.candidates is None:
+            return None
+
+        req = UserRequirements.model_validate(run.requirements)
+        policy = load_policy()
+
+        candidates = [CandidateVariant.model_validate(c) for c in run.candidates]
+        cand = next((c for c in candidates if c.variant.variant_key == variant_key), None)
+        if cand is None:
+            return None
+
+        dossier = _get_or_research_dossier(db, cand)
+        today = date.today()
+        updated = score_candidate(
+            req, cand, dossier, policy, reference_date=today, researched=True
+        )
+
+        result = RunResult.model_validate(run.result)
+        all_candidates = [
+            c
+            for c in (result.recommendations + result.rejected + result.unresearched)
+            if c.variant.variant_key != variant_key
+        ]
+        all_candidates.append(updated)
+
+        new_result = rank_candidates(all_candidates, policy, result.prefilter_log)
+        run.result = new_result.model_dump(mode="json")
+        db.commit()
+        logger.info("Variante %s recherchiert und neu eingeordnet (Run %s)", variant_key, run_id)
+        return new_result
+    except Exception:
+        logger.exception("Recherche für Variante %s (Run %s) fehlgeschlagen", variant_key, run_id)
+        db.rollback()
+        return None
     finally:
         db.close()

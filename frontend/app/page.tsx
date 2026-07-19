@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import RequirementsForm from "@/components/RequirementsForm";
 import ResultCard from "@/components/ResultCard";
-import { RunResult, createRun, getRun } from "@/lib/api";
+import { RunResult, createRun, getRun, researchVariant } from "@/lib/api";
 
-const STORAGE_KEY = "modellberater-state-v2";
+const STORAGE_KEY = "modellberater-state-v3";
 
-type Phase = "form" | "confirm" | "running" | "done" | "error";
+type Phase = "form" | "confirm" | "loading" | "browse" | "error";
 
 interface PersistedState {
   phase: Phase;
@@ -54,13 +54,6 @@ function useSlowHint(active: boolean, delayMs = 6000): boolean {
   return slow;
 }
 
-const RUN_STEPS: [string, string][] = [
-  ["kandidaten", "Kandidaten erzeugen"],
-  ["recherche", "Varianten recherchieren"],
-  ["scoring", "Deterministisch bewerten"],
-  ["ergebnis", "Ergebnis"],
-];
-
 const REQUIREMENT_LABELS: Record<string, string> = {
   budget_max: "Maximales Budget (€)",
   annual_km: "Fahrleistung (km/Jahr)",
@@ -85,19 +78,21 @@ export default function Home() {
   const [runStatus, setRunStatus] = useState<string>("");
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState<string>("");
+  const [researchingKey, setResearchingKey] = useState<string | null>(null);
+  const [researchError, setResearchError] = useState<string>("");
   const [loaded, setLoaded] = useState(false);
   const started = useRef(false);
-  const slowRun = useSlowHint(phase === "running", 20000);
+  const slowLoading = useSlowHint(phase === "loading", 20000);
 
   function pollRun(id: string) {
     const poll = setInterval(async () => {
       try {
         const run = await getRun(id);
         setRunStatus(run.status);
-        if (run.status === "ergebnis" && run.result) {
+        if (run.status === "kandidaten_bereit" && run.result) {
           clearInterval(poll);
           setResult(run.result);
-          setPhase("done");
+          setPhase("browse");
         } else if (run.status === "fehler") {
           clearInterval(poll);
           setError(run.error ?? "Unbekannter Fehler");
@@ -111,6 +106,20 @@ export default function Home() {
     }, 1500);
   }
 
+  async function handleResearch(variantKey: string) {
+    if (!runId) return;
+    setResearchingKey(variantKey);
+    setResearchError("");
+    try {
+      const updated = await researchVariant(runId, variantKey);
+      setResult(updated);
+    } catch {
+      setResearchError("Recherche für dieses Fahrzeug ist fehlgeschlagen. Bitte erneut versuchen.");
+    } finally {
+      setResearchingKey(null);
+    }
+  }
+
   function resetAll() {
     clearPersisted();
     setPhase("form");
@@ -119,6 +128,8 @@ export default function Home() {
     setRunStatus("");
     setResult(null);
     setError("");
+    setResearchingKey(null);
+    setResearchError("");
     setLoaded(true);
   }
 
@@ -138,7 +149,7 @@ export default function Home() {
       setRunStatus(saved.runStatus);
       setResult(saved.result);
       setError(saved.error);
-      if (saved.phase === "running" && saved.runId) {
+      if (saved.phase === "loading" && saved.runId) {
         pollRun(saved.runId);
       }
     }
@@ -159,7 +170,7 @@ export default function Home() {
 
   async function startRun() {
     if (!requirements) return;
-    setPhase("running");
+    setPhase("loading");
     setRunStatus("kandidaten");
     try {
       const { run_id } = await createRun(requirements);
@@ -176,8 +187,6 @@ export default function Home() {
     if (value === null || value === undefined || value === "") return "—";
     return String(value);
   }
-
-  const stepIndex = RUN_STEPS.findIndex(([key]) => key === runStatus);
 
   return (
     <main>
@@ -228,46 +237,61 @@ export default function Home() {
         </div>
       )}
 
-      {phase === "running" && (
+      {phase === "loading" && (
         <div className="card">
           <h3 style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
             <span className="spinner muted" />
-            Recherche läuft…
+            Kandidaten werden erzeugt…
           </h3>
-          <div className="steps">
-            {RUN_STEPS.map(([key, label], i) => (
-              <span
-                key={key}
-                className={`step ${i === stepIndex ? "active" : ""} ${
-                  i < stepIndex ? "done" : ""
-                }`}
-              >
-                {i < stepIndex ? "✓ " : ""}
-                {label}
-              </span>
-            ))}
-          </div>
           <p className="hint">
-            Für jede Variante werden bekannte Probleme, Rückrufe, Sicherheits- und
-            Kostendaten recherchiert und mit Quellen gespeichert.
-            {slowRun &&
-              " Bei mehreren Fahrzeugvarianten mit echter Websuche kann das einige Minuten dauern — die Seite hängt nicht, du kannst sie auch neu laden und später zurückkommen."}
+            Passende Modelle, Motoren und Baujahre werden ermittelt und nach Nutzerpassung
+            und Preis vorsortiert — das dauert nur Sekunden, es wird noch nichts im Web
+            recherchiert.
+            {slowLoading &&
+              " Das dauert gerade ungewöhnlich lange — die Seite hängt nicht, du kannst sie auch neu laden und später zurückkommen."}
           </p>
         </div>
       )}
 
-      {phase === "done" && result && (
+      {phase === "browse" && result && (
         <>
-          <h2 style={{ margin: "1rem 0 0.75rem" }}>Empfehlungen</h2>
-          {result.recommendations.map((c, i) => (
-            <ResultCard key={c.variant.make + c.variant.model + i} rank={i + 1} c={c} />
-          ))}
+          {researchError && <p className="card error">{researchError}</p>}
+
+          {result.recommendations.length > 0 && (
+            <>
+              <h2 style={{ margin: "1rem 0 0.75rem" }}>Empfehlungen</h2>
+              {result.recommendations.map((c, i) => (
+                <ResultCard key={c.variant.variant_key} rank={i + 1} c={c} />
+              ))}
+            </>
+          )}
+
+          {result.unresearched.length > 0 && (
+            <>
+              <h2 style={{ margin: "1.5rem 0 0.75rem" }}>
+                Weitere Kandidaten ({result.unresearched.length})
+              </h2>
+              <p className="hint" style={{ marginBottom: "0.75rem" }}>
+                Nach Nutzerpassung und Preis vorsortiert. Klicke auf ein Fahrzeug, um bekannte
+                Probleme, Rückrufe, Sicherheits- und Kostendaten mit Quellen zu recherchieren
+                — das kostet erst hier eine Websuche.
+              </p>
+              {result.unresearched.map((c) => (
+                <ResultCard
+                  key={c.variant.variant_key}
+                  c={c}
+                  researching={researchingKey === c.variant.variant_key}
+                  onResearch={() => handleResearch(c.variant.variant_key)}
+                />
+              ))}
+            </>
+          )}
 
           {result.rejected.length > 0 && (
             <>
               <h2 style={{ margin: "1.5rem 0 0.75rem" }}>Nicht empfohlen</h2>
-              {result.rejected.map((c, i) => (
-                <ResultCard key={c.variant.make + c.variant.model + i} c={c} />
+              {result.rejected.map((c) => (
+                <ResultCard key={c.variant.variant_key} c={c} />
               ))}
             </>
           )}

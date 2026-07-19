@@ -47,10 +47,15 @@ class ScoredCandidate(BaseModel):
     check_points: list[str] = []  # Prüfpunkte für die Besichtigung
     excluded: bool = False
     exclusion_reasons: list[str] = []
+    # False = nur Nutzerpassung/Preis bekannt, Recherche steht noch aus
+    # (kostet erst beim Klick auf "Details recherchieren").
+    researched: bool = False
 
 
 class RunResult(BaseModel):
     recommendations: list[ScoredCandidate]
     rejected: list[ScoredCandidate]
+    # Vorgefilterte Kandidaten, für die noch keine Recherche angestoßen wurde.
+    unresearched: list[ScoredCandidate] = []
     prefilter_log: list[str] = []
     policy_version: str

@@ -23,7 +23,48 @@ export function variantTitle(c: ScoredCandidate): string {
   } · ${v.production_start}–${end}`;
 }
 
-export default function ResultCard({ rank, c }: { rank?: number; c: ScoredCandidate }) {
+export default function ResultCard({
+  rank,
+  c,
+  researching,
+  onResearch,
+}: {
+  rank?: number;
+  c: ScoredCandidate;
+  researching?: boolean;
+  onResearch?: () => void;
+}) {
+  if (!c.researched) {
+    return (
+      <div className="card">
+        <div className="result-head">
+          <div>
+            <h3>{variantTitle(c)}</h3>
+            <span className="hint">
+              Noch nicht recherchiert — Nutzerpassung {c.subscores.nutzerpassung}/100, Preispassung{" "}
+              {c.subscores.preispassung}/100
+            </span>
+          </div>
+        </div>
+        {c.fit_explanation && <p className="hint">{c.fit_explanation}</p>}
+        <button
+          className="ghost-btn"
+          style={{ marginTop: "0.75rem" }}
+          disabled={researching}
+          onClick={onResearch}
+        >
+          {researching ? (
+            <>
+              <span className="spinner" /> Recherche läuft…
+            </>
+          ) : (
+            "Details recherchieren"
+          )}
+        </button>
+      </div>
+    );
+  }
+
   const status = STATUS_LABELS[c.evidence.status] ?? STATUS_LABELS.unzureichend;
   return (
     <div className="card">

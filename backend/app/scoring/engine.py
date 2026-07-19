@@ -259,6 +259,7 @@ def score_candidate(
     dossier: VehicleDossier,
     policy: ScoringPolicy,
     reference_date: date,
+    researched: bool = True,
 ) -> ScoredCandidate:
     evidence = compute_evidence(dossier, policy, reference_date)
     exclusion_reasons = apply_hard_gates(req, cand, dossier, policy)
@@ -318,6 +319,7 @@ def score_candidate(
         check_points=_check_points(dossier),
         excluded=bool(exclusion_reasons),
         exclusion_reasons=exclusion_reasons,
+        researched=researched,
     )
 
 
@@ -325,12 +327,17 @@ def rank_candidates(
     scored: list[ScoredCandidate], policy: ScoringPolicy, prefilter_log: list[str]
 ) -> RunResult:
     """Erzeugt das Endergebnis. Kandidaten mit Evidence Score unter der
-    "vorläufig"-Schwelle dürfen nie als Top-Empfehlung erscheinen."""
-    min_evidence = policy.evidence_status["vorlaeufig"]
+    "vorläufig"-Schwelle dürfen nie als Top-Empfehlung erscheinen.
+    Noch nicht recherchierte Kandidaten (researched=False) landen unabhängig
+    von ihrem vorläufigen Score im Browsing-Topf, nicht bei "abgelehnt" —
+    sie wurden ja noch nicht wirklich bewertet, nur provisorisch verortet."""
+    unresearched = [s for s in scored if not s.researched]
+    researched = [s for s in scored if s.researched]
 
-    eligible = [s for s in scored if not s.excluded and s.evidence.total >= min_evidence]
-    weak = [s for s in scored if not s.excluded and s.evidence.total < min_evidence]
-    excluded = [s for s in scored if s.excluded]
+    min_evidence = policy.evidence_status["vorlaeufig"]
+    eligible = [s for s in researched if not s.excluded and s.evidence.total >= min_evidence]
+    weak = [s for s in researched if not s.excluded and s.evidence.total < min_evidence]
+    excluded = [s for s in researched if s.excluded]
 
     # Bei Score-Gleichstand gewinnt die bessere Beweislage; variant_key
     # als letzter Tie-Break hält die Reihenfolge deterministisch.
@@ -345,10 +352,12 @@ def rank_candidates(
         ]
     rejected += weak
     rejected.sort(key=lambda s: (-s.total_score, s.variant.variant_key))
+    unresearched.sort(key=lambda s: (-s.total_score, s.variant.variant_key))
 
     return RunResult(
         recommendations=recommendations,
         rejected=rejected,
+        unresearched=unresearched,
         prefilter_log=prefilter_log,
         policy_version=policy.version,
     )

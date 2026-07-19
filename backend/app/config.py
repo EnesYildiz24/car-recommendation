@@ -20,17 +20,16 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-5-mini"
 
     dossier_max_age_days: int = 90
-    # Kostenkontrolle: Haiku kann nur die einfache Websuche ohne
-    # serverseitige Ergebnisfilterung nutzen (die neuere, sparsamere Variante
-    # verlangt Opus/Sonnet-Tier) — jede Suche zieht dadurch viel Rohtext in
-    # den Kontext. Live gemessen: eine Variante mit max_uses=6 kam auf
-    # ~159.000 Input-Tokens (~0,19 $) für die Recherche-Phase allein.
-    # Obergrenze für Websuchen pro Fahrzeugvariante:
-    research_max_searches: int = 3
-    # Obergrenze, wie viele vorgefilterte Kandidaten tatsächlich recherchiert
-    # werden — ohne Deckel kostet ein Lauf mit z. B. 12 überlebenden
-    # Kandidaten das 12-fache einer einzelnen Recherche.
-    research_max_candidates: int = 6
+
+    # Externe Such-API statt der providereigenen Websuche von Claude/OpenAI.
+    # Grund: Haiku kann nur die einfache Claude-Websuche ohne serverseitige
+    # Ergebnisfilterung nutzen — live gemessen ~159.000 Input-Tokens für eine
+    # einzige Fahrzeugvariante. Mit Tavily kontrollieren wir exakt, wie viel
+    # Text pro Suche in den Kontext der Auswertungs-KI fließt (kostenlos bis
+    # 1000 Suchen/Monat).
+    tavily_api_key: str | None = None
+    tavily_max_results_per_query: int = 4
+
     cors_origins: list[str] = ["http://localhost:3000"]
 
 

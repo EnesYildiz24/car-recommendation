@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.llm.intake import ChatMessage, IntakeResult, run_intake
 from app.models_db import Run
-from app.orchestrator import execute_run
+from app.orchestrator import execute_candidates_stage, research_and_rescore_variant
 from app.schemas.requirements import UserRequirements
 
 router = APIRouter(prefix="/api")
@@ -42,7 +42,7 @@ def create_run(
     run = Run(requirements=payload.requirements.model_dump(mode="json"))
     db.add(run)
     db.commit()
-    background.add_task(execute_run, run.id)
+    background.add_task(execute_candidates_stage, run.id)
     return RunCreateResponse(run_id=run.id)
 
 
@@ -60,3 +60,19 @@ def get_run(run_id: str, db: Session = Depends(get_db)) -> dict:
         "result": run.result,
         "created_at": run.created_at.isoformat(),
     }
+
+
+@router.post("/runs/{run_id}/research/{variant_key}")
+def research_variant_endpoint(
+    run_id: str, variant_key: str, db: Session = Depends(get_db)
+) -> dict:
+    """Recherchiert EIN Fahrzeug auf Anfrage (kostet erst hier eine
+    Websuche) und gibt das aktualisierte Gesamtergebnis zurück. Läuft
+    synchron — dauert typischerweise Sekunden bis niedrige Zehnersekunden."""
+    run = db.get(Run, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Run nicht gefunden")
+    result = research_and_rescore_variant(run_id, variant_key)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Fahrzeug nicht gefunden")
+    return result.model_dump(mode="json")

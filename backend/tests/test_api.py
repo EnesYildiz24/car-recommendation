@@ -1,4 +1,5 @@
-"""End-to-End im Mock-Modus: Intake → Run → Ergebnis mit allen Abnahmeregeln."""
+"""End-to-End im Mock-Modus: Intake → Kandidatenliste → Recherche pro
+Fahrzeug (auf Anfrage) → Ergebnis, mit allen Abnahmeregeln."""
 
 from fastapi.testclient import TestClient
 
@@ -21,6 +22,17 @@ def _complete_intake(client: TestClient) -> dict:
     raise AssertionError(f"Intake wurde nie complete, letzte Frage: {reply}")
 
 
+def _research_all(client: TestClient, run_id: str, candidates: list[dict]) -> dict:
+    """Stößt die Recherche für jeden übergebenen Kandidaten nacheinander an
+    und gibt das zuletzt zurückgegebene Gesamtergebnis zurück."""
+    result = None
+    for cand in candidates:
+        response = client.post(f"/api/runs/{run_id}/research/{cand['variant']['variant_key']}")
+        assert response.status_code == 200, response.text
+        result = response.json()
+    return result
+
+
 def test_full_run_mock_mode():
     with TestClient(app) as client:
         intake = _complete_intake(client)
@@ -31,14 +43,27 @@ def test_full_run_mock_mode():
         run_id = created.json()["run_id"]
 
         run = client.get(f"/api/runs/{run_id}").json()
-        assert run["status"] == "ergebnis", run.get("error")
-        result = run["result"]
+        assert run["status"] == "kandidaten_bereit", run.get("error")
+        candidates_result = run["result"]
+
+        # Vor jeder Recherche: alle vorgefilterten Kandidaten im Browsing-Topf,
+        # keine Empfehlungen/Ablehnungen — es wurde ja noch nichts recherchiert.
+        assert candidates_result["recommendations"] == []
+        assert candidates_result["rejected"] == []
+        assert len(candidates_result["unresearched"]) >= 3
+        assert all(not c["researched"] for c in candidates_result["unresearched"])
+        # Provisorischer Score existiert trotzdem (Nutzerpassung/Preis).
+        assert all(c["total_score"] > 0 for c in candidates_result["unresearched"])
+
+        # Alle Kandidaten recherchieren (Mock-Modus, kostenlos/deterministisch).
+        result = _research_all(client, run_id, candidates_result["unresearched"])
 
         # 3–5 Empfehlungen, deterministisch sortiert
         recs = result["recommendations"]
         assert 3 <= len(recs) <= 5
         scores = [r["total_score"] for r in recs]
         assert scores == sorted(scores, reverse=True)
+        assert all(r["researched"] for r in recs)
 
         # Toyota Corolla Hybrid ist die Top-Empfehlung des Beispielprofils
         top = recs[0]
@@ -65,8 +90,21 @@ def test_full_run_mock_mode():
         for rec in recs:
             assert rec["variant"]["gearbox"] == "automatik"
 
+        # Nach vollständiger Recherche aller Kandidaten bleibt nichts mehr offen
+        assert result["unresearched"] == []
+
         # Vorfilterung ist nachvollziehbar protokolliert
         assert any("BMW" in entry for entry in result["prefilter_log"])
+
+
+def test_research_unknown_variant_returns_404():
+    with TestClient(app) as client:
+        intake = _complete_intake(client)
+        created = client.post("/api/runs", json={"requirements": intake["requirements"]})
+        run_id = created.json()["run_id"]
+        client.get(f"/api/runs/{run_id}")  # Kandidatenstufe abwarten (synchron im Mock)
+        response = client.post(f"/api/runs/{run_id}/research/gibtsnicht")
+        assert response.status_code == 404
 
 
 def test_run_not_found():

@@ -5,13 +5,16 @@ Verarbeitungsregeln (siehe Scope-Dokument):
 - Unbekannte Häufigkeit bleibt "unknown", es wird nichts geschätzt.
 - Widersprüche werden sichtbar gespeichert, fehlende Evidence benannt.
 
-Anthropic-Provider arbeitet zweistufig: (1) Websuche sammelt Belege als Text
-mit Quellen-URLs, (2) ein Parse-Schritt extrahiert strukturierte Claims.
+Websuche läuft über Tavily (app/search.py), nicht über die providereigene
+Websuche von Claude/OpenAI — die lässt das Modell selbst entscheiden, wie
+viel Text es in seinen eigenen Kontext zieht, was auf Haiku live bis zu
+~159.000 Input-Tokens für eine einzige Variante verursacht hat. Mit Tavily
+sammeln wir die Belege selbst ein und übergeben sie als begrenzten Text an
+einen einzigen, günstigen Extraktions-Call.
 """
 
 import json
 import logging
-import time
 from typing import Literal
 
 from pydantic import BaseModel
@@ -26,6 +29,7 @@ from app.llm.client import (
 )
 from app.schemas.evidence import EvidenceClaim
 from app.schemas.vehicle import VehicleDossier, VehicleVariant
+from app.search import gather_research_text, has_tavily
 
 logger = logging.getLogger(__name__)
 
@@ -118,39 +122,19 @@ EXTRACTION_RULES = """Regeln für Evidence-Claims:
 - Trage widersprüchliche Aussagen in contradictions ein.
 - Trage fehlende wichtige Informationen in missing_evidence ein.
 - Für Euro-NCAP-Ergebnisse: metric_name="euro_ncap_sterne", metric_value=Sterne.
-- Für Verbrauchswerte: metric_name="verbrauch_l_100km", metric_value=Liter."""
+- Für Verbrauchswerte: metric_name="verbrauch_l_100km", metric_value=Liter.
+- Nur was in den Suchergebnissen unten tatsächlich steht — nichts erfinden.
+  Prüfe dabei explizit, ob ein Fund nur einen TEIL des Bauzeitraums betrifft
+  (z. B. Motor-/Getriebewechsel, Facelift) und trage das in production_period
+  ein statt es für die ganze Variante gelten zu lassen."""
 
-RESEARCH_PROMPT = """Recherchiere die folgende Fahrzeugvariante für den deutschen
-Gebrauchtwagenmarkt. Nutze die Websuche gründlich (mehrere Suchanfragen) und
-sammle Belege zu: bekannte Probleme, Rückrufe, ADAC-Pannenstatistik, TÜV-Report,
-Euro NCAP, Verbrauch und Reparaturkosten.
-
-Variante: {variant}
-
-Beispiele für Suchanfragen:
-{queries}
-
-PFLICHTAUFGABE, nicht optional: Prüfe gezielt, ob es INNERHALB des angegebenen
-Bauzeitraums Änderungen gab, die bestimmte Baujahre riskanter oder gerade
-empfehlenswerter machen als andere — z. B. ein Motor- oder Getriebewechsel,
-ein Facelift mit anderer/besserer Technik, ein bekannter "Montagsmotor"-
-Jahrgang, oder eine Serie, die nach einem bestimmten Baujahr durch
-Nachbesserungen deutlich zuverlässiger wurde. Wenn du so etwas findest, nenne
-explizit ab/bis welchem Baujahr es gilt. Wenn du gezielt danach gesucht und
-nichts gefunden hast, sag das (kein Rätselraten, keine Erfindung).
-
-Fasse am Ende alle Befunde als Liste zusammen. Nenne für JEDEN Befund die
-konkrete Quelle mit vollständiger URL, den Namen der Quelle und — falls
-erkennbar — das Veröffentlichungsdatum. Kennzeichne, wie genau jede Quelle zur
-konkreten Variante (Motor, Getriebe, Bauzeitraum) passt. Erfinde nichts:
-Was du nicht findest, benenne explizit als fehlend."""
-
-PARSE_PROMPT = """Extrahiere aus dem folgenden Rechercheergebnis strukturierte
-Evidence-Claims für die Fahrzeugvariante "{variant}".
+PARSE_PROMPT = """Extrahiere aus den folgenden Web-Suchergebnissen strukturierte
+Evidence-Claims für die Fahrzeugvariante "{variant}" (deutscher
+Gebrauchtwagenmarkt).
 
 {rules}
 
-Rechercheergebnis:
+Suchergebnisse:
 {research}"""
 
 
@@ -170,99 +154,18 @@ def _mock_dossier(variant: VehicleVariant) -> VehicleDossier:
     )
 
 
-def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleDossier:
+def _extract_anthropic(variant: VehicleVariant, queries: list[str], research_text: str) -> VehicleDossier:
     client = get_anthropic_client()
-
-    # Phase 1: Websuche. pause_turn heißt: serverseitige Tool-Schleife ist
-    # noch nicht fertig — Antwort anhängen und weiterlaufen lassen.
-    messages = [
-        {
-            "role": "user",
-            "content": RESEARCH_PROMPT.format(
-                variant=variant.display_name,
-                queries="\n".join(f"- {q}" for q in queries),
-            ),
-        }
-    ]
-    response = None
-    started = time.monotonic()
-    for round_num in range(6):
-        try:
-            response = client.with_options(timeout=120.0).messages.create(
-                model=settings.anthropic_model,
-                # Zusammenfassung mehrerer Quellen als Fließtext — braucht mehr
-                # Raum als Intake/Kandidaten, aber 16000 war unnötig und hat
-                # messbar Latenz gekostet (siehe intake.py).
-                max_tokens=8192,
-                tools=[
-                    {
-                        # _20260209 (dynamische Filterung) verlangt laut Anthropic
-                        # mindestens Opus 4.6/Sonnet 4.6 — auf Haiku 4.5 (unser
-                        # Standardmodell) schlägt er mit 400 "does not support
-                        # programmatic tool calling" fehl. Basis-Variante läuft
-                        # auf allen Modellstufen.
-                        "type": "web_search_20250305",
-                        "name": "web_search",
-                        "max_uses": settings.research_max_searches,
-                    }
-                ],
-                messages=messages,
-            )
-        except Exception:
-            logger.exception(
-                "Websuche für %s fehlgeschlagen nach %.1fs (Runde %d)",
-                variant.display_name,
-                time.monotonic() - started,
-                round_num + 1,
-            )
-            raise
-        logger.info(
-            "Websuche %s, Runde %d: stop_reason=%s | tokens in=%d out=%d",
-            variant.variant_key,
-            round_num + 1,
-            response.stop_reason,
-            response.usage.input_tokens,
-            response.usage.output_tokens,
-        )
-        if response.stop_reason != "pause_turn":
-            break
-        messages.append({"role": "assistant", "content": response.content})
-    logger.info(
-        "Websuche %s abgeschlossen nach %.1fs", variant.variant_key, time.monotonic() - started
-    )
-
-    if response is None or response.stop_reason == "refusal":
-        return VehicleDossier(
-            variant=variant,
-            missing_evidence=["Recherche wurde vom Modell abgelehnt"],
-            search_queries=queries,
-        )
-
-    research_text = "\n".join(
-        block.text for block in response.content if block.type == "text"
-    )
-    if not research_text.strip():
-        return VehicleDossier(
-            variant=variant,
-            missing_evidence=["Websuche lieferte kein verwertbares Ergebnis"],
-            search_queries=queries,
-        )
-
-    # Phase 2: strukturierte Extraktion (getrennter Call, ohne Websuche-Tool —
-    # Tool-Use-basierte Struktur-Ausgabe statt output_config.format, siehe
-    # anthropic_structured()).
     flat = anthropic_structured(
         client,
         model=settings.anthropic_model,
-        max_tokens=8192,  # potenziell viele Claims — mehr Puffer als Intake/Kandidaten
+        max_tokens=8192,  # potenziell viele Claims
         schema_model=FlatExtraction,
         messages=[
             {
                 "role": "user",
                 "content": PARSE_PROMPT.format(
-                    variant=variant.display_name,
-                    rules=EXTRACTION_RULES,
-                    research=research_text,
+                    variant=variant.display_name, rules=EXTRACTION_RULES, research=research_text
                 ),
             }
         ],
@@ -272,38 +175,22 @@ def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleD
         return VehicleDossier(
             variant=variant,
             missing_evidence=["Extraktion der Rechercheergebnisse fehlgeschlagen"],
-            contradictions=[],
             search_queries=queries,
         )
-    return VehicleDossier(
-        variant=variant,
-        search_queries=queries,
-        **flat.to_extraction().model_dump(),
-    )
+    return VehicleDossier(variant=variant, search_queries=queries, **flat.to_extraction().model_dump())
 
 
-def _openai_research(variant: VehicleVariant, queries: list[str]) -> VehicleDossier:
+def _extract_openai(variant: VehicleVariant, queries: list[str], research_text: str) -> VehicleDossier:
     client = get_client()
-    prompt = (
-        RESEARCH_PROMPT.format(
-            variant=variant.display_name,
-            queries="\n".join(f"- {q}" for q in queries),
-        )
-        + "\n\n"
-        + EXTRACTION_RULES
-    )
     response = client.responses.parse(
         model=settings.openai_model,
-        input=prompt,
-        tools=[{"type": "web_search"}],
+        input=PARSE_PROMPT.format(
+            variant=variant.display_name, rules=EXTRACTION_RULES, research=research_text
+        ),
         text_format=DossierExtraction,
     )
     extraction = response.output_parsed
-    return VehicleDossier(
-        variant=variant,
-        search_queries=queries,
-        **extraction.model_dump(),
-    )
+    return VehicleDossier(variant=variant, search_queries=queries, **extraction.model_dump())
 
 
 def research_variant(variant: VehicleVariant) -> VehicleDossier:
@@ -312,7 +199,24 @@ def research_variant(variant: VehicleVariant) -> VehicleDossier:
         return _mock_dossier(variant)
 
     queries = build_queries(variant)
-    logger.info("Recherchiere (%s): %s", provider, variant.display_name)
+    logger.info("Recherchiere (%s, Tavily): %s", provider, variant.display_name)
+
+    if not has_tavily():
+        logger.error("TAVILY_API_KEY fehlt — kann nicht recherchieren: %s", variant.variant_key)
+        return VehicleDossier(
+            variant=variant,
+            missing_evidence=["Keine Websuche verfügbar (TAVILY_API_KEY nicht konfiguriert)"],
+            search_queries=queries,
+        )
+
+    research_text = gather_research_text(queries)
+    if not research_text.strip():
+        return VehicleDossier(
+            variant=variant,
+            missing_evidence=["Websuche lieferte kein verwertbares Ergebnis"],
+            search_queries=queries,
+        )
+
     if provider == "anthropic":
-        return _anthropic_research(variant, queries)
-    return _openai_research(variant, queries)
+        return _extract_anthropic(variant, queries, research_text)
+    return _extract_openai(variant, queries, research_text)
