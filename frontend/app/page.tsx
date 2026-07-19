@@ -126,6 +126,23 @@ export default function Home() {
     }, 1500);
   }
 
+  // Holt die Begrüßung vom Backend — beim ersten Laden UND bei "Neu starten"
+  // (der Mount-Effekt unten feuert wegen des leeren Dependency-Arrays nur
+  // einmal; ein zurückgesetztes started.current triggert ihn NICHT erneut).
+  function fetchGreeting() {
+    setBusy(true);
+    intake([])
+      .then((r) => {
+        setMessages([{ role: "assistant", content: r.reply }]);
+        setNextInput(r.next_input);
+      })
+      .catch(() => setError("Backend nicht erreichbar. Läuft uvicorn auf Port 8000?"))
+      .finally(() => {
+        setBusy(false);
+        setLoaded(true);
+      });
+  }
+
   function resetAll() {
     clearPersisted();
     setPhase("chat");
@@ -136,8 +153,8 @@ export default function Home() {
     setRunStatus("");
     setResult(null);
     setError("");
-    started.current = false;
     setLoaded(false);
+    fetchGreeting();
   }
 
   // Beim Laden: gespeicherten Fortschritt wiederherstellen (Reload darf den
@@ -163,17 +180,7 @@ export default function Home() {
       return;
     }
 
-    setBusy(true);
-    intake([])
-      .then((r) => {
-        setMessages([{ role: "assistant", content: r.reply }]);
-        setNextInput(r.next_input);
-      })
-      .catch(() => setError("Backend nicht erreichbar. Läuft uvicorn auf Port 8000?"))
-      .finally(() => {
-        setBusy(false);
-        setLoaded(true);
-      });
+    fetchGreeting();
   }, []);
 
   // Fortschritt nach jeder relevanten Änderung sichern — erst nach dem
