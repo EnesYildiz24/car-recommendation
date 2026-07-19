@@ -193,7 +193,7 @@ export default function Home() {
     <main>
       <div className="page-header">
         <div>
-          <h1>Modellberater</h1>
+          <h1>Imba Recommender</h1>
           <p className="subtitle">
             Fülle dein Anforderungsprofil aus — du bekommst 3–5 konkrete Modell-,
             Motor- und Baujahrempfehlungen mit Quellen, Risiken und Evidence Score.

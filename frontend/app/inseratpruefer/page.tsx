@@ -46,7 +46,7 @@ export default function Inseratpruefer() {
           </p>
         </div>
         <Link href="/" className="ghost-btn">
-          Zum Modellberater
+          Zum Imba Recommender
         </Link>
       </div>
 

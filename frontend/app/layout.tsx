@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Modellberater",
+  title: "Imba Recommender",
   description: "Evidenzbasierte Gebrauchtwagen-Modellempfehlungen",
 };
 
