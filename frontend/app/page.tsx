@@ -13,8 +13,41 @@ import {
 } from "@/lib/api";
 
 const DEFAULT_HINT: InputHint = { kind: "text", unit: null, options: [], min_value: null, max_value: null };
+const STORAGE_KEY = "modellberater-state-v1";
 
 type Phase = "chat" | "confirm" | "running" | "done" | "error";
+
+interface PersistedState {
+  phase: Phase;
+  messages: ChatMessage[];
+  nextInput: InputHint;
+  requirements: Record<string, unknown> | null;
+  runId: string | null;
+  runStatus: string;
+  result: RunResult | null;
+  error: string;
+}
+
+function loadPersisted(): PersistedState | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as PersistedState;
+  } catch {
+    return null;
+  }
+}
+
+function savePersisted(state: PersistedState) {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+function clearPersisted() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(STORAGE_KEY);
+}
 
 const RUN_STEPS: [string, string][] = [
   ["kandidaten", "Kandidaten erzeugen"],
@@ -46,22 +79,88 @@ export default function Home() {
   const [nextInput, setNextInput] = useState<InputHint>(DEFAULT_HINT);
   const [busy, setBusy] = useState(false);
   const [requirements, setRequirements] = useState<Record<string, unknown> | null>(null);
+  const [runId, setRunId] = useState<string | null>(null);
   const [runStatus, setRunStatus] = useState<string>("");
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState<string>("");
+  const [loaded, setLoaded] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
 
+  function pollRun(id: string) {
+    const poll = setInterval(async () => {
+      try {
+        const run = await getRun(id);
+        setRunStatus(run.status);
+        if (run.status === "ergebnis" && run.result) {
+          clearInterval(poll);
+          setResult(run.result);
+          setPhase("done");
+        } else if (run.status === "fehler") {
+          clearInterval(poll);
+          setError(run.error ?? "Unbekannter Fehler");
+          setPhase("error");
+        }
+      } catch {
+        clearInterval(poll);
+        setError("Verbindung zum Run verloren.");
+        setPhase("error");
+      }
+    }, 1500);
+  }
+
+  function resetAll() {
+    clearPersisted();
+    setPhase("chat");
+    setMessages([]);
+    setNextInput(DEFAULT_HINT);
+    setRequirements(null);
+    setRunId(null);
+    setRunStatus("");
+    setResult(null);
+    setError("");
+    started.current = false;
+    setLoaded(false);
+  }
+
+  // Beim Laden: gespeicherten Fortschritt wiederherstellen (Reload darf den
+  // Chat/Run nicht verwerfen), sonst wie gewohnt die Begrüßung abrufen.
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+
+    const saved = loadPersisted();
+    if (saved && saved.messages.length > 0) {
+      setPhase(saved.phase);
+      setMessages(saved.messages);
+      setNextInput(saved.nextInput);
+      setRequirements(saved.requirements);
+      setRunId(saved.runId);
+      setRunStatus(saved.runStatus);
+      setResult(saved.result);
+      setError(saved.error);
+      setLoaded(true);
+      if (saved.phase === "running" && saved.runId) {
+        pollRun(saved.runId);
+      }
+      return;
+    }
+
     intake([])
       .then((r) => {
         setMessages([{ role: "assistant", content: r.reply }]);
         setNextInput(r.next_input);
       })
-      .catch(() => setError("Backend nicht erreichbar. Läuft uvicorn auf Port 8000?"));
+      .catch(() => setError("Backend nicht erreichbar. Läuft uvicorn auf Port 8000?"))
+      .finally(() => setLoaded(true));
   }, []);
+
+  // Fortschritt nach jeder relevanten Änderung sichern — erst nach dem
+  // initialen Laden, sonst würde der leere Startzustand alles überschreiben.
+  useEffect(() => {
+    if (!loaded) return;
+    savePersisted({ phase, messages, nextInput, requirements, runId, runStatus, result, error });
+  }, [loaded, phase, messages, nextInput, requirements, runId, runStatus, result, error]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -93,19 +192,8 @@ export default function Home() {
     setRunStatus("kandidaten");
     try {
       const { run_id } = await createRun(requirements);
-      const poll = setInterval(async () => {
-        const run = await getRun(run_id);
-        setRunStatus(run.status);
-        if (run.status === "ergebnis" && run.result) {
-          clearInterval(poll);
-          setResult(run.result);
-          setPhase("done");
-        } else if (run.status === "fehler") {
-          clearInterval(poll);
-          setError(run.error ?? "Unbekannter Fehler");
-          setPhase("error");
-        }
-      }, 1500);
+      setRunId(run_id);
+      pollRun(run_id);
     } catch {
       setError("Run konnte nicht gestartet werden.");
       setPhase("error");
@@ -122,11 +210,20 @@ export default function Home() {
 
   return (
     <main>
-      <h1>Modellberater</h1>
-      <p className="subtitle">
-        Beschreibe dein Wunschauto — du bekommst 3–5 konkrete Modell-, Motor- und
-        Baujahrempfehlungen mit Quellen, Risiken und Evidence Score.
-      </p>
+      <div className="page-header">
+        <div>
+          <h1>Modellberater</h1>
+          <p className="subtitle">
+            Beschreibe dein Wunschauto — du bekommst 3–5 konkrete Modell-, Motor- und
+            Baujahrempfehlungen mit Quellen, Risiken und Evidence Score.
+          </p>
+        </div>
+        {messages.length > 0 && (
+          <button className="ghost-btn" onClick={resetAll}>
+            Neu starten
+          </button>
+        )}
+      </div>
 
       {error && <p className="card error">{error}</p>}
 
