@@ -138,6 +138,11 @@ def test_listing_check_mock_mode():
         assert "Laufleistung" in result["mileage_assessment"]
         assert result["sources"], "Quellen aus dem Dossier müssen durchgereicht werden"
 
+        # Kaufprüfungsmodus: deterministisch aus den Claims abgeleitete
+        # Verkäuferfragen, keine KI-Formulierung nötig.
+        assert result["seller_questions"], "Verkäuferfragen müssen generiert werden"
+        assert any("DSG" in q for q in result["seller_questions"])
+
 
 def test_listing_check_empty_text_rejected():
     with TestClient(app) as client:

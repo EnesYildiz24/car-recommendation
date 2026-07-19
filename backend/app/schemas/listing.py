@@ -32,6 +32,7 @@ class ListingCheckResult(BaseModel):
     relevant_recalls: list[str] = []
     avoid: list[str] = []
     check_points: list[str] = []
+    seller_questions: list[str] = []
     missing_evidence: list[str] = []
     contradictions: list[str] = []
     sources: list[SourceRef] = []

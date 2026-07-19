@@ -95,6 +95,7 @@ export interface ListingCheckResult {
   relevant_recalls: string[];
   avoid: string[];
   check_points: string[];
+  seller_questions: string[];
   missing_evidence: string[];
   contradictions: string[];
   sources: SourceRef[];

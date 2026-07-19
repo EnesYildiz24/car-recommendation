@@ -34,6 +34,21 @@ def relevant_claims(claims: list[EvidenceClaim], year: int | None) -> list[Evide
     return relevant
 
 
+def seller_questions(recalls: list[EvidenceClaim], issues: list[EvidenceClaim]) -> list[str]:
+    """Kaufprüfungsmodus (Schritt 6): aus den baujahr-gefilterten Rückrufen
+    und bekannten Problemen abgeleitete, konkrete Fragen an den Verkäufer —
+    deterministisch aus den vorhandenen Claims, keine KI-Formulierung."""
+    questions = []
+    for r in sorted(recalls, key=lambda c: -c.severity):
+        questions.append(f"Ist der Rückruf „{r.claim}“ behoben? Bitte Nachweis (Stempel/Rechnung) zeigen.")
+    for i in sorted(issues, key=lambda c: -c.severity):
+        if i.severity >= 3:
+            questions.append(f"Gab es bei diesem Fahrzeug schon Probleme mit: „{i.claim}“? Werkstattrechnungen vorhanden?")
+    questions.append("Liegt eine lückenlose Servicehistorie (Scheckheft/Rechnungen) vor?")
+    questions.append("Gab es einen Unfallschaden? Falls ja: Gutachten oder Reparaturrechnungen vorhanden?")
+    return questions[:8]
+
+
 def mileage_assessment(
     mileage_km: int | None, first_registration_year: int | None, today_year: int, today_month: int
 ) -> str:

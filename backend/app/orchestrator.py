@@ -30,7 +30,7 @@ from app.schemas.results import RunResult, SourceRef
 from app.schemas.vehicle import CandidateVariant, VehicleDossier, VehicleVariant
 from app.scoring.engine import avoid_list, check_points, rank_candidates, score_candidate
 from app.scoring.evidence import compute_evidence
-from app.scoring.listing import mileage_assessment, relevant_claims
+from app.scoring.listing import mileage_assessment, relevant_claims, seller_questions
 from app.scoring.policy import load_policy
 
 logger = logging.getLogger(__name__)
@@ -214,6 +214,7 @@ def check_listing(listing_text: str) -> ListingCheckResult:
             relevant_recalls=[c.claim for c in recalls],
             avoid=avoid_list(dossier),
             check_points=check_points(dossier),
+            seller_questions=seller_questions(recalls, issues),
             missing_evidence=dossier.missing_evidence,
             contradictions=dossier.contradictions,
             sources=sources,

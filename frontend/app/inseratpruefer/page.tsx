@@ -10,6 +10,46 @@ const STATUS_LABELS: Record<string, { label: string; cls: string }> = {
   unzureichend: { label: "unzureichende Beweislage", cls: "red" },
 };
 
+function loadChecked(storageKey: string): Set<number> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.localStorage.getItem(storageKey);
+    return raw ? new Set(JSON.parse(raw)) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+// Kaufprüfungsmodus: Prüfpunkte/Verkäuferfragen abhakbar, damit man sie live
+// bei der Besichtigung durchgehen kann. Zustand pro Inserat in localStorage,
+// damit ein versehentlicher Reload auf dem Handy nichts zurücksetzt.
+function Checklist({ storageKey, items }: { storageKey: string; items: string[] }) {
+  const [checked, setChecked] = useState<Set<number>>(() => loadChecked(storageKey));
+
+  function toggle(i: number) {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) next.delete(i);
+      else next.add(i);
+      window.localStorage.setItem(storageKey, JSON.stringify(Array.from(next)));
+      return next;
+    });
+  }
+
+  return (
+    <ul className="checklist">
+      {items.map((item, i) => (
+        <li key={item}>
+          <label>
+            <input type="checkbox" checked={checked.has(i)} onChange={() => toggle(i)} />
+            <span className={checked.has(i) ? "checked" : ""}>{item}</span>
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function Inseratpruefer() {
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -208,11 +248,22 @@ export default function Inseratpruefer() {
                 <div className="section-label" style={{ marginTop: "0.75rem" }}>
                   Prüfpunkte für die Besichtigung
                 </div>
-                <ul className="plain">
-                  {result.check_points.map((p) => (
-                    <li key={p}>• {p}</li>
-                  ))}
-                </ul>
+                <Checklist
+                  storageKey={`inseratcheck-punkte-${f.variant.variant_key}-${f.price}-${f.mileage_km}`}
+                  items={result.check_points}
+                />
+              </>
+            )}
+
+            {result.seller_questions.length > 0 && (
+              <>
+                <div className="section-label" style={{ marginTop: "0.75rem" }}>
+                  Fragen an den Verkäufer
+                </div>
+                <Checklist
+                  storageKey={`inseratcheck-fragen-${f.variant.variant_key}-${f.price}-${f.mileage_km}`}
+                  items={result.seller_questions}
+                />
               </>
             )}
 
