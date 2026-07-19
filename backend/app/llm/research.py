@@ -87,6 +87,12 @@ def build_queries(variant: VehicleVariant) -> list[str]:
         f"{name} Euro NCAP",
         f"{name} Gebrauchtwagen Schwachstellen",
         f"{engine} Reparaturkosten Verbrauch",
+        # Explizit nach Jahrgangs-/Motorwechseln innerhalb der Generation
+        # suchen (z. B. "nach Facelift X anderer, unzuverlässigerer Motor")
+        # — das ist der häufigste Fall, in dem ein pauschales Modellurteil
+        # in die Irre führt.
+        f"{name} welche Baujahre meiden Motor Getriebe Problem",
+        f"{name} Facelift Änderungen Zuverlässigkeit Unterschiede",
     ]
 
 
@@ -98,6 +104,14 @@ EXTRACTION_RULES = """Regeln für Evidence-Claims:
   C = etablierte Fachmedien und Langzeittests; D = Foren und Nutzerberichte.
 - exact_variant_match (0–100): Wie genau passt die Quelle zu Motor, Getriebe
   und Bauzeitraum dieser Variante (nicht nur zum Modell allgemein)?
+- production_period: Betrifft ein Problem nur einen TEIL des Bauzeitraums
+  dieser Variante (z. B. nur frühe Baujahre vor einem Facelift, nur bis zu
+  einem Motor-/Getriebewechsel), trage GENAU diesen Teilzeitraum ein
+  (z. B. "2013–2015"), nicht den vollen Zeitraum der Variante. Nur wenn ein
+  Problem den gesamten Bauzeitraum betrifft, production_period leer lassen.
+  Das ist der wichtigste Unterschied zwischen "dieses Modell hat Problem X"
+  und "nur die Baujahre 2013–2015 dieses Modells haben Problem X" — Nutzer
+  verlassen sich darauf, um gezielt bestimmte Baujahre zu meiden.
 - Ist die Häufigkeit eines Problems unbekannt, setze frequency="unknown".
   Schätze niemals Häufigkeiten oder Reparaturkosten.
 - Vergib keine Gesamtbewertungen oder Scores.
@@ -115,6 +129,15 @@ Variante: {variant}
 
 Beispiele für Suchanfragen:
 {queries}
+
+PFLICHTAUFGABE, nicht optional: Prüfe gezielt, ob es INNERHALB des angegebenen
+Bauzeitraums Änderungen gab, die bestimmte Baujahre riskanter oder gerade
+empfehlenswerter machen als andere — z. B. ein Motor- oder Getriebewechsel,
+ein Facelift mit anderer/besserer Technik, ein bekannter "Montagsmotor"-
+Jahrgang, oder eine Serie, die nach einem bestimmten Baujahr durch
+Nachbesserungen deutlich zuverlässiger wurde. Wenn du so etwas findest, nenne
+explizit ab/bis welchem Baujahr es gilt. Wenn du gezielt danach gesucht und
+nichts gefunden hast, sag das (kein Rätselraten, keine Erfindung).
 
 Fasse am Ende alle Befunde als Liste zusammen. Nenne für JEDEN Befund die
 konkrete Quelle mit vollständiger URL, den Namen der Quelle und — falls
