@@ -7,6 +7,9 @@ import ResultCard from "@/components/ResultCard";
 import { RunResult, createRun, getRun, researchVariant } from "@/lib/api";
 
 const STORAGE_KEY = "modellberater-state-v3";
+// Nach 7 Tagen ohne Aktivität gilt eine gespeicherte Sitzung als veraltet
+// und wird beim nächsten Laden verworfen statt wiederhergestellt.
+const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 type Phase = "form" | "confirm" | "loading" | "browse" | "error";
 
@@ -17,6 +20,7 @@ interface PersistedState {
   runStatus: string;
   result: RunResult | null;
   error: string;
+  lastActivity: number;
 }
 
 function loadPersisted(): PersistedState | null {
@@ -24,15 +28,20 @@ function loadPersisted(): PersistedState | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw) as PersistedState;
+    const saved = JSON.parse(raw) as PersistedState;
+    if (!saved.lastActivity || Date.now() - saved.lastActivity > SESSION_MAX_AGE_MS) {
+      window.localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    return saved;
   } catch {
     return null;
   }
 }
 
-function savePersisted(state: PersistedState) {
+function savePersisted(state: Omit<PersistedState, "lastActivity">) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, lastActivity: Date.now() }));
 }
 
 function clearPersisted() {
