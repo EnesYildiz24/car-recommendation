@@ -229,7 +229,7 @@ def _search_links(req: UserRequirements, cand: CandidateVariant) -> list[str]:
     ]
 
 
-def _check_points(dossier: VehicleDossier) -> list[str]:
+def check_points(dossier: VehicleDossier) -> list[str]:
     points = ["Servicehistorie und HU-Protokolle vorlegen lassen", "Probefahrt mit kaltem Motor"]
     if dossier.variant.fuel_type == "hybrid":
         points.append("Zustand der Hybridbatterie prüfen lassen")
@@ -241,7 +241,7 @@ def _check_points(dossier: VehicleDossier) -> list[str]:
     return points[:8]
 
 
-def _avoid_list(dossier: VehicleDossier) -> list[str]:
+def avoid_list(dossier: VehicleDossier) -> list[str]:
     avoid = []
     for issue in dossier.known_issues + dossier.recalls:
         if issue.severity >= 4 and issue.affected_variants:
@@ -251,6 +251,35 @@ def _avoid_list(dossier: VehicleDossier) -> list[str]:
 
 
 # ------------------------------------------------------------------- Kernel
+
+
+def _effective_weights(req: UserRequirements, policy: ScoringPolicy) -> dict[str, float]:
+    """Wendet die vom Nutzer gerankten Prioritäten (Rang 1 = wichtigste) als
+    Bonus auf die Basisgewichtung an. Der Bonus wird den unpriorisierten
+    Dimensionen proportional entzogen (nicht durch simples Renormieren aller
+    Gewichte), damit jede priorisierte Dimension garantiert über ihren
+    Basiswert steigt — sonst könnte eine niedrige Priorität (Rang 3) durch
+    gleichzeitig hoch priorisierte andere Dimensionen sogar unter ihren
+    Basiswert fallen, was der Nutzererwartung widerspricht."""
+    weights = dict(policy.weights)
+    boosts = {
+        key: policy.priority_boost.get(f"rank_{rank}", 0.0)
+        for key, rank in req.priorities.items()
+        if key in weights
+    }
+    boost_total = sum(boosts.values())
+    if boost_total <= 0:
+        return weights
+
+    non_prioritized = [k for k in weights if k not in boosts]
+    non_prioritized_total = sum(weights[k] for k in non_prioritized)
+    shrink_factor = max(0.0, (non_prioritized_total - boost_total) / non_prioritized_total) if non_prioritized_total > 0 else 0.0
+
+    for key, boost in boosts.items():
+        weights[key] += boost
+    for key in non_prioritized:
+        weights[key] *= shrink_factor
+    return weights
 
 
 def score_candidate(
@@ -273,7 +302,7 @@ def score_candidate(
         alltagstauglichkeit=round(_alltag_score(dossier, policy), 1),
         preispassung=round(_price_score(req, cand), 1),
     )
-    w = policy.weights
+    w = _effective_weights(req, policy)
     base = (
         subscores.nutzerpassung * w["nutzerpassung"]
         + subscores.zuverlaessigkeit * w["zuverlaessigkeit"]
@@ -303,6 +332,7 @@ def score_candidate(
 
     return ScoredCandidate(
         variant=dossier.variant,
+        image_url=dossier.image_url,
         total_score=total,
         base_score=base,
         risk_penalty=penalty,
@@ -310,13 +340,13 @@ def score_candidate(
         evidence=evidence,
         strengths=strengths,
         risks=risks,
-        avoid=_avoid_list(dossier),
+        avoid=avoid_list(dossier),
         fit_explanation=fit_explanation,
         missing_evidence=dossier.missing_evidence,
         contradictions=dossier.contradictions,
         sources=sources,
         search_links=_search_links(req, cand),
-        check_points=_check_points(dossier),
+        check_points=check_points(dossier),
         excluded=bool(exclusion_reasons),
         exclusion_reasons=exclusion_reasons,
         researched=researched,

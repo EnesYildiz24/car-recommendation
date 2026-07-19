@@ -58,6 +58,7 @@ class ResultRules(BaseModel):
 class ScoringPolicy(BaseModel):
     version: str
     weights: dict[str, float]
+    priority_boost: dict[str, float] = {}
     frequency_factors: dict[str, float]
     source_tier_factors: dict[str, float]
     source_tier_quality: dict[str, float]

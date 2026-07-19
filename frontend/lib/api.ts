@@ -12,6 +12,7 @@ export interface VehicleVariant {
   production_start: number;
   production_end: number | null;
   variant_key: string;
+  identification_confidence: number;
 }
 
 export interface SubScores {
@@ -41,6 +42,7 @@ export interface SourceRef {
 
 export interface ScoredCandidate {
   variant: VehicleVariant;
+  image_url: string | null;
   total_score: number;
   base_score: number;
   risk_penalty: number;
@@ -75,6 +77,30 @@ export interface RunStatus {
   result: RunResult | null;
 }
 
+export interface ListingFacts {
+  variant: VehicleVariant;
+  price: number | null;
+  mileage_km: number | null;
+  first_registration_year: number | null;
+  seller_type: string;
+  extraction_notes: string[];
+}
+
+export interface ListingCheckResult {
+  listing_facts: ListingFacts;
+  mileage_assessment: string;
+  evidence: EvidenceBreakdown;
+  strengths: string[];
+  relevant_known_issues: string[];
+  relevant_recalls: string[];
+  avoid: string[];
+  check_points: string[];
+  missing_evidence: string[];
+  contradictions: string[];
+  sources: SourceRef[];
+  warnings: string[];
+}
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
@@ -97,4 +123,8 @@ export async function getRun(runId: string): Promise<RunStatus> {
 
 export function researchVariant(runId: string, variantKey: string): Promise<RunResult> {
   return post(`/api/runs/${runId}/research/${encodeURIComponent(variantKey)}`, {});
+}
+
+export function checkListing(listingText: string): Promise<ListingCheckResult> {
+  return post("/api/listing-check", { listing_text: listingText });
 }

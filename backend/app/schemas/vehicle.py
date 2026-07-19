@@ -77,6 +77,9 @@ class CandidateVariant(BaseModel):
 
 class VehicleDossier(BaseModel):
     variant: VehicleVariant
+    # Grobe visuelle Orientierung (Baureihe, nicht exakte Variante) —
+    # kein Beleg wie die Evidence-Claims, daher separat vom Scoring.
+    image_url: str | None = None
     strengths: list[EvidenceClaim] = []
     known_issues: list[EvidenceClaim] = []
     recalls: list[EvidenceClaim] = []

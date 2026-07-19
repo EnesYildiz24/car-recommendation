@@ -110,3 +110,36 @@ def test_research_unknown_variant_returns_404():
 def test_run_not_found():
     with TestClient(app) as client:
         assert client.get("/api/runs/gibtsnicht").status_code == 404
+
+
+def test_listing_check_mock_mode():
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/listing-check",
+            json={
+                "listing_text": (
+                    "VW Golf VII 1.4 TSI DSG, EZ 2015, 68.000 km, Händlerfahrzeug, "
+                    "12.500 €, scheckheftgepflegt."
+                )
+            },
+        )
+        assert response.status_code == 200, response.text
+        result = response.json()
+
+        assert result["listing_facts"]["variant"]["make"] == "VW"
+        assert result["listing_facts"]["price"] == 12500
+        assert result["listing_facts"]["mileage_km"] == 68000
+
+        # Das DSG-Problem (production_period 2014–2016, severity 5) betrifft
+        # exakt den gemeldeten Erstzulassungsjahrgang 2015.
+        assert any("DSG" in issue for issue in result["relevant_known_issues"])
+
+        # Laufleistung/Alter kommen aus den Inseratzahlen selbst, kein Rätselraten.
+        assert "Laufleistung" in result["mileage_assessment"]
+        assert result["sources"], "Quellen aus dem Dossier müssen durchgereicht werden"
+
+
+def test_listing_check_empty_text_rejected():
+    with TestClient(app) as client:
+        response = client.post("/api/listing-check", json={"listing_text": "   "})
+        assert response.status_code == 400

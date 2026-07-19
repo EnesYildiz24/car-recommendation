@@ -43,6 +43,40 @@ def _tavily_search(query: str, max_results: int) -> list[dict]:
     return response.json().get("results", [])
 
 
+def fetch_vehicle_image(variant_name: str) -> str | None:
+    """Sucht ein einzelnes Foto zur Baureihe (nicht zur exakten Variante —
+    Farbe/Ausstattung/Baujahr sind über Bildsuche nicht verlässlich
+    einzugrenzen). Rein zur groben visuellen Orientierung, kein Beleg wie
+    die Text-Evidence-Claims. Eigener, günstiger Call (max_results=1 hält
+    die Textergebnisse klein, die Bilder kommen unabhängig davon)."""
+    try:
+        response = httpx.post(
+            TAVILY_URL,
+            json={
+                "api_key": settings.tavily_api_key,
+                "query": variant_name,
+                "search_depth": "basic",
+                "max_results": 1,
+                "include_images": True,
+            },
+            timeout=15.0,
+        )
+        response.raise_for_status()
+    except httpx.HTTPError:
+        logger.exception("Tavily-Bildsuche fehlgeschlagen: %r", variant_name)
+        return None
+    try:
+        # Ohne include_image_descriptions liefert Tavily images als reine
+        # URL-Strings, nicht als Objekte mit "url"-Feld.
+        images = response.json().get("images", [])
+        return images[0] if images else None
+    except (ValueError, KeyError, IndexError, TypeError):
+        # Bild ist ein Nice-to-have, kein Beleg — ein unerwartetes
+        # Antwortformat darf nie die ganze Recherche zum Absturz bringen.
+        logger.exception("Unerwartetes Bildantwort-Format: %r", variant_name)
+        return None
+
+
 def gather_research_text(queries: list[str], max_results_per_query: int | None = None) -> str:
     """Führt alle Suchanfragen über Tavily aus und fasst die Ergebnisse als
     Text mit Quellen-URLs zusammen — im Format, das die Extraktions-KI

@@ -68,6 +68,20 @@ export default function ResultCard({
   const status = STATUS_LABELS[c.evidence.status] ?? STATUS_LABELS.unzureichend;
   return (
     <div className="card">
+      {c.image_url && (
+        // Bild zur Baureihe, keine verifizierte Aufnahme der exakten Variante
+        // (Farbe/Ausstattung/Baujahr aus Bildsuche nicht eingrenzbar) — rein
+        // zur groben visuellen Orientierung.
+        <img
+          src={c.image_url}
+          alt={variantTitle(c)}
+          className="vehicle-image"
+          loading="lazy"
+          onError={(e) => {
+            e.currentTarget.style.display = "none";
+          }}
+        />
+      )}
       <div className="result-head">
         <div>
           <h3>

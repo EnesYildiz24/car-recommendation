@@ -20,20 +20,24 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import SessionLocal
 from app.llm.candidates import generate_candidates
+from app.llm.listing import extract_listing_facts
 from app.llm.research import research_variant
 from app.models_db import DossierCache, Run
 from app.prefilter import prefilter
+from app.schemas.listing import ListingCheckResult
 from app.schemas.requirements import UserRequirements
-from app.schemas.results import RunResult
-from app.schemas.vehicle import CandidateVariant, VehicleDossier
-from app.scoring.engine import rank_candidates, score_candidate
+from app.schemas.results import RunResult, SourceRef
+from app.schemas.vehicle import CandidateVariant, VehicleDossier, VehicleVariant
+from app.scoring.engine import avoid_list, check_points, rank_candidates, score_candidate
+from app.scoring.evidence import compute_evidence
+from app.scoring.listing import mileage_assessment, relevant_claims
 from app.scoring.policy import load_policy
 
 logger = logging.getLogger(__name__)
 
 
-def _get_or_research_dossier(db: Session, cand: CandidateVariant) -> VehicleDossier:
-    key = cand.variant.variant_key
+def _get_or_research_dossier(db: Session, variant: VehicleVariant) -> VehicleDossier:
+    key = variant.variant_key
     cached = db.get(DossierCache, key)
     if cached is not None:
         last = cached.last_updated
@@ -46,14 +50,14 @@ def _get_or_research_dossier(db: Session, cand: CandidateVariant) -> VehicleDoss
 
     logger.info("Recherchiere Variante: %s", key)
     try:
-        dossier = research_variant(cand.variant)
+        dossier = research_variant(variant)
     except Exception:
         # Eine fehlgeschlagene Recherche darf den Run nicht kippen — die
         # Variante läuft mit leerem Dossier weiter und fällt über die
         # Evidence-/Safety-Regeln sichtbar aus der Empfehlung.
         logger.exception("Recherche fehlgeschlagen: %s", key)
         return VehicleDossier(
-            variant=cand.variant,
+            variant=variant,
             missing_evidence=["Recherche fehlgeschlagen — keine Evidence verfügbar"],
         )
     payload = dossier.model_dump(mode="json")
@@ -139,7 +143,7 @@ def research_and_rescore_variant(run_id: str, variant_key: str) -> RunResult | N
         if cand is None:
             return None
 
-        dossier = _get_or_research_dossier(db, cand)
+        dossier = _get_or_research_dossier(db, cand.variant)
         today = date.today()
         updated = score_candidate(
             req, cand, dossier, policy, reference_date=today, researched=True
@@ -162,5 +166,58 @@ def research_and_rescore_variant(run_id: str, variant_key: str) -> RunResult | N
         logger.exception("Recherche für Variante %s (Run %s) fehlgeschlagen", variant_key, run_id)
         db.rollback()
         return None
+    finally:
+        db.close()
+
+
+def check_listing(listing_text: str) -> ListingCheckResult:
+    """Inseratprüfer (Schritt 2): identifiziert Fahrzeug und Eckdaten aus
+    einem frei eingefügten Inserat, holt/recherchiert das Dossier der
+    erkannten Variante (Dossier-Cache greift genauso wie beim
+    Modellberater) und gleicht Preis/Laufleistung/bekannte Probleme
+    deterministisch dagegen ab. Läuft synchron im Request."""
+    db = SessionLocal()
+    try:
+        policy = load_policy()
+        facts = extract_listing_facts(listing_text)
+        dossier = _get_or_research_dossier(db, facts.variant)
+
+        today = date.today()
+        evidence = compute_evidence(dossier, policy, today)
+        year = facts.first_registration_year
+        issues = relevant_claims(dossier.known_issues, year)
+        recalls = relevant_claims(dossier.recalls, year)
+
+        warnings: list[str] = []
+        if facts.variant.identification_confidence < policy.hard_gates.min_identification_confidence:
+            warnings.append(
+                "Das Fahrzeug aus dem Inserat konnte nicht sicher identifiziert werden "
+                f"(Konfidenz {facts.variant.identification_confidence}/100) — Ergebnisse mit Vorsicht lesen."
+            )
+        if policy.hard_gates.require_safety_evidence and not dossier.safety_evidence:
+            warnings.append("Keine Sicherheitsbewertung für diese Variante gefunden.")
+
+        seen_urls: set[str] = set()
+        sources = []
+        for c in dossier.all_claims():
+            if c.source_url not in seen_urls:
+                seen_urls.add(c.source_url)
+                sources.append(SourceRef(name=c.source_name, url=c.source_url, tier=c.source_type.value))
+
+        logger.info("Inserat geprüft: %s", facts.variant.variant_key)
+        return ListingCheckResult(
+            listing_facts=facts,
+            mileage_assessment=mileage_assessment(facts.mileage_km, year, today.year, today.month),
+            evidence=evidence,
+            strengths=[s.claim for s in sorted(dossier.strengths, key=lambda s: -s.confidence)][:5],
+            relevant_known_issues=[c.claim for c in issues],
+            relevant_recalls=[c.claim for c in recalls],
+            avoid=avoid_list(dossier),
+            check_points=check_points(dossier),
+            missing_evidence=dossier.missing_evidence,
+            contradictions=dossier.contradictions,
+            sources=sources,
+            warnings=warnings,
+        )
     finally:
         db.close()

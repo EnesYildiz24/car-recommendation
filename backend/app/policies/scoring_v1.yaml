@@ -2,7 +2,8 @@
 # Elektro/PHEV bekommen später eine eigene Policy (Batterie, Laden, Reichweite).
 version: "v1"
 
-# Gewichtung der Score-Dimensionen (Summe = 1.0)
+# Gewichtung der Score-Dimensionen (Summe = 1.0) — Basiswerte, bevor
+# Nutzerprioritäten (siehe priority_boost) angewendet werden.
 weights:
   nutzerpassung: 0.25
   zuverlaessigkeit: 0.25
@@ -10,6 +11,16 @@ weights:
   laufende_kosten: 0.15
   alltagstauglichkeit: 0.10
   preispassung: 0.10
+
+# Nutzer können bis zu 3 Dimensionen priorisieren (Formular: Zuverlässigkeit/
+# Sicherheit/Laufende Kosten, Rang 1 = wichtigste). Der Bonus wird auf die
+# jeweilige Basisgewichtung addiert, danach wird auf Summe=1.0 renormiert —
+# so bleibt die Rangfolge auch bei mehreren Prioritäten nachvollziehbar,
+# ohne dass eine einzelne Priorität die anderen Dimensionen auf 0 drückt.
+priority_boost:
+  rank_1: 0.12
+  rank_2: 0.06
+  rank_3: 0.03
 
 # Wie stark ein Problem je nach berichteter Häufigkeit zählt
 frequency_factors:

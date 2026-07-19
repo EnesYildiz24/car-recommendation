@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.llm.intake import ChatMessage, IntakeResult, run_intake
 from app.models_db import Run
-from app.orchestrator import execute_candidates_stage, research_and_rescore_variant
+from app.orchestrator import check_listing, execute_candidates_stage, research_and_rescore_variant
+from app.schemas.listing import ListingCheckResult
 from app.schemas.requirements import UserRequirements
 
 router = APIRouter(prefix="/api")
@@ -21,6 +22,10 @@ class RunCreateRequest(BaseModel):
 
 class RunCreateResponse(BaseModel):
     run_id: str
+
+
+class ListingCheckRequest(BaseModel):
+    listing_text: str
 
 
 @router.get("/health")
@@ -76,3 +81,14 @@ def research_variant_endpoint(
     if result is None:
         raise HTTPException(status_code=404, detail="Fahrzeug nicht gefunden")
     return result.model_dump(mode="json")
+
+
+@router.post("/listing-check")
+def listing_check_endpoint(payload: ListingCheckRequest) -> ListingCheckResult:
+    """Inseratprüfer (Schritt 2): Fahrzeug + Eckdaten aus dem Inserat
+    identifizieren und gegen das recherchierte Dossier abgleichen. Läuft
+    synchron — Sekunden bis niedrige Zehnersekunden, wie die Recherche
+    pro Kandidat."""
+    if not payload.listing_text.strip():
+        raise HTTPException(status_code=400, detail="Inseratstext ist leer")
+    return check_listing(payload.listing_text)

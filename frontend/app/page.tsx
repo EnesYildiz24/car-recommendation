@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import RequirementsForm from "@/components/RequirementsForm";
 import ResultCard from "@/components/ResultCard";
@@ -198,11 +199,16 @@ export default function Home() {
             Motor- und Baujahrempfehlungen mit Quellen, Risiken und Evidence Score.
           </p>
         </div>
-        {phase !== "form" && (
-          <button className="ghost-btn" onClick={resetAll}>
-            Neu starten
-          </button>
-        )}
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          <Link href="/inseratpruefer" className="ghost-btn">
+            Inseratprüfer
+          </Link>
+          {phase !== "form" && (
+            <button className="ghost-btn" onClick={resetAll}>
+              Neu starten
+            </button>
+          )}
+        </div>
       </div>
 
       {error && <p className="card error">{error}</p>}
