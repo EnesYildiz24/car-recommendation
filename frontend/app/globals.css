@@ -158,6 +158,62 @@ button:disabled {
   cursor: default;
 }
 
+/* Ladeanzeigen */
+.spinner {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  vertical-align: -2px;
+}
+
+.choice-btn .spinner,
+.spinner.muted {
+  border-color: var(--border);
+  border-top-color: var(--accent);
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.typing-dots {
+  display: inline-flex;
+  gap: 4px;
+  padding: 0.15rem 0.2rem;
+}
+
+.typing-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: bounce 1.2s infinite ease-in-out;
+}
+
+.typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes bounce {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+
+.msg.typing {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.choice-btn.pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 /* Fortschritt */
 .steps {
   display: flex;
@@ -178,6 +234,12 @@ button:disabled {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }
 
 .step.done {

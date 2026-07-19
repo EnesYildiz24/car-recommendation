@@ -49,6 +49,21 @@ function clearPersisted() {
   window.localStorage.removeItem(STORAGE_KEY);
 }
 
+// Zeigt einen Hinweis, wenn eine Anfrage ungewöhnlich lange braucht — sonst
+// wirkt eine Anfrage, die 8+ Sekunden dauert, wie ein eingefrorenes UI.
+function useSlowHint(active: boolean, delayMs = 6000): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setSlow(false);
+      return;
+    }
+    const t = setTimeout(() => setSlow(true), delayMs);
+    return () => clearTimeout(t);
+  }, [active, delayMs]);
+  return slow;
+}
+
 const RUN_STEPS: [string, string][] = [
   ["kandidaten", "Kandidaten erzeugen"],
   ["recherche", "Varianten recherchieren"],
@@ -86,6 +101,8 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const started = useRef(false);
+  const slowChat = useSlowHint(busy);
+  const slowRun = useSlowHint(phase === "running", 20000);
 
   function pollRun(id: string) {
     const poll = setInterval(async () => {
@@ -146,13 +163,17 @@ export default function Home() {
       return;
     }
 
+    setBusy(true);
     intake([])
       .then((r) => {
         setMessages([{ role: "assistant", content: r.reply }]);
         setNextInput(r.next_input);
       })
       .catch(() => setError("Backend nicht erreichbar. Läuft uvicorn auf Port 8000?"))
-      .finally(() => setLoaded(true));
+      .finally(() => {
+        setBusy(false);
+        setLoaded(true);
+      });
   }, []);
 
   // Fortschritt nach jeder relevanten Änderung sichern — erst nach dem
@@ -164,7 +185,7 @@ export default function Home() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, busy]);
 
   async function send(answer: string) {
     if (!answer.trim() || busy) return;
@@ -235,6 +256,18 @@ export default function Home() {
                 {m.content}
               </div>
             ))}
+            {busy && phase === "chat" && (
+              <div className="msg assistant typing">
+                <span className="typing-dots">
+                  <span></span>
+                  <span></span>
+                  <span></span>
+                </span>
+                {slowChat && (
+                  <span className="hint">Das dauert gerade etwas länger als gewohnt…</span>
+                )}
+              </div>
+            )}
             <div ref={bottomRef} />
           </div>
           {phase === "chat" && (
@@ -273,7 +306,10 @@ export default function Home() {
 
       {phase === "running" && (
         <div className="card">
-          <h3>Recherche läuft…</h3>
+          <h3 style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+            <span className="spinner muted" />
+            Recherche läuft…
+          </h3>
           <div className="steps">
             {RUN_STEPS.map(([key, label], i) => (
               <span
@@ -290,6 +326,8 @@ export default function Home() {
           <p className="hint">
             Für jede Variante werden bekannte Probleme, Rückrufe, Sicherheits- und
             Kostendaten recherchiert und mit Quellen gespeichert.
+            {slowRun &&
+              " Bei mehreren Fahrzeugvarianten mit echter Websuche kann das einige Minuten dauern — die Seite hängt nicht, du kannst sie auch neu laden und später zurückkommen."}
           </p>
         </div>
       )}

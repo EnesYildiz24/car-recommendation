@@ -15,22 +15,32 @@ export default function IntakeInput({
   const [text, setText] = useState("");
   const [number, setNumber] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
+  // Welche Option zuletzt geklickt wurde — zeigt den Spinner gezielt an ihr,
+  // statt nur alle Buttons stumpf auszugrauen ("hat mein Klick gewirkt?").
+  const [pending, setPending] = useState<string | null>(null);
 
   // Bei jeder neuen Frage die lokale Auswahl zurücksetzen.
   useEffect(() => {
     setText("");
     setNumber("");
     setSelected([]);
+    setPending(null);
   }, [hint]);
 
   function toggle(option: string) {
     if (hint.kind === "single_choice") {
+      setPending(option);
       onSubmit(option);
       return;
     }
     setSelected((prev) =>
       prev.includes(option) ? prev.filter((o) => o !== option) : [...prev, option]
     );
+  }
+
+  function submitMultiChoice() {
+    setPending("__multi__");
+    onSubmit(selected.length ? selected.join(", ") : "keine Präferenz");
   }
 
   if (hint.kind === "number") {
@@ -53,7 +63,7 @@ export default function IntakeInput({
           autoFocus
         />
         <button onClick={submit} disabled={disabled || !number.trim()}>
-          Senden
+          {disabled ? <span className="spinner" /> : "Senden"}
         </button>
       </div>
     );
@@ -65,10 +75,11 @@ export default function IntakeInput({
         {hint.options.map((option) => (
           <button
             key={option}
-            className="choice-btn"
+            className={`choice-btn ${option === pending ? "pending" : ""}`}
             onClick={() => toggle(option)}
             disabled={disabled}
           >
+            {option === pending && <span className="spinner" />}
             {option}
           </button>
         ))}
@@ -90,11 +101,8 @@ export default function IntakeInput({
             {option}
           </button>
         ))}
-        <button
-          onClick={() => onSubmit(selected.length ? selected.join(", ") : "keine Präferenz")}
-          disabled={disabled}
-        >
-          Weiter
+        <button onClick={submitMultiChoice} disabled={disabled}>
+          {disabled ? <span className="spinner" /> : "Weiter"}
         </button>
       </div>
     );
@@ -116,7 +124,7 @@ export default function IntakeInput({
         autoFocus
       />
       <button onClick={submit} disabled={disabled || !text.trim()}>
-        Senden
+        {disabled ? <span className="spinner" /> : "Senden"}
       </button>
     </div>
   );
