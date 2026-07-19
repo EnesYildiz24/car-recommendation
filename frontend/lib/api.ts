@@ -42,7 +42,7 @@ export interface SourceRef {
 
 export interface ScoredCandidate {
   variant: VehicleVariant;
-  image_url: string | null;
+  image_urls: string[];
   total_score: number;
   base_score: number;
   risk_penalty: number;

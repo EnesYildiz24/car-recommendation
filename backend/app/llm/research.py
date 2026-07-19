@@ -30,7 +30,7 @@ from app.llm.client import (
 )
 from app.schemas.evidence import EvidenceClaim
 from app.schemas.vehicle import VehicleDossier, VehicleVariant
-from app.search import fetch_vehicle_image, gather_research_text, has_tavily
+from app.search import fetch_vehicle_images, gather_research_text, has_tavily
 
 logger = logging.getLogger(__name__)
 
@@ -221,13 +221,13 @@ def research_variant(variant: VehicleVariant) -> VehicleDossier:
             search_queries=queries,
         )
 
-    image_url = fetch_vehicle_image(f"{variant.make} {variant.model} {variant.generation}")
+    image_urls = fetch_vehicle_images(f"{variant.make} {variant.model} {variant.generation}")
 
     research_text = gather_research_text(queries)
     if not research_text.strip():
         return VehicleDossier(
             variant=variant,
-            image_url=image_url,
+            image_urls=image_urls,
             missing_evidence=["Websuche lieferte kein verwertbares Ergebnis"],
             search_queries=queries,
         )
@@ -236,5 +236,5 @@ def research_variant(variant: VehicleVariant) -> VehicleDossier:
         dossier = _extract_anthropic(variant, queries, research_text)
     else:
         dossier = _extract_openai(variant, queries, research_text)
-    dossier.image_url = image_url
+    dossier.image_urls = image_urls
     return dossier

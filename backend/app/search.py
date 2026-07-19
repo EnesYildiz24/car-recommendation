@@ -43,12 +43,13 @@ def _tavily_search(query: str, max_results: int) -> list[dict]:
     return response.json().get("results", [])
 
 
-def fetch_vehicle_image(variant_name: str) -> str | None:
-    """Sucht ein einzelnes Foto zur Baureihe (nicht zur exakten Variante —
+def fetch_vehicle_images(variant_name: str, max_images: int = 5) -> list[str]:
+    """Sucht mehrere Fotos zur Baureihe (nicht zur exakten Variante —
     Farbe/Ausstattung/Baujahr sind über Bildsuche nicht verlässlich
     einzugrenzen). Rein zur groben visuellen Orientierung, kein Beleg wie
     die Text-Evidence-Claims. Eigener, günstiger Call (max_results=1 hält
-    die Textergebnisse klein, die Bilder kommen unabhängig davon)."""
+    die Textergebnisse klein, die Bilder kommen unabhängig davon —
+    Tavily liefert dabei erfahrungsgemäß bis zu 5 Bilder)."""
     try:
         response = httpx.post(
             TAVILY_URL,
@@ -64,17 +65,17 @@ def fetch_vehicle_image(variant_name: str) -> str | None:
         response.raise_for_status()
     except httpx.HTTPError:
         logger.exception("Tavily-Bildsuche fehlgeschlagen: %r", variant_name)
-        return None
+        return []
     try:
         # Ohne include_image_descriptions liefert Tavily images als reine
         # URL-Strings, nicht als Objekte mit "url"-Feld.
         images = response.json().get("images", [])
-        return images[0] if images else None
-    except (ValueError, KeyError, IndexError, TypeError):
-        # Bild ist ein Nice-to-have, kein Beleg — ein unerwartetes
+        return [u for u in images if isinstance(u, str)][:max_images]
+    except (ValueError, KeyError, TypeError):
+        # Bilder sind ein Nice-to-have, kein Beleg — ein unerwartetes
         # Antwortformat darf nie die ganze Recherche zum Absturz bringen.
         logger.exception("Unerwartetes Bildantwort-Format: %r", variant_name)
-        return None
+        return []
 
 
 def gather_research_text(queries: list[str], max_results_per_query: int | None = None) -> str:

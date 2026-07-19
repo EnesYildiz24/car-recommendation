@@ -31,7 +31,7 @@ class SourceRef(BaseModel):
 
 class ScoredCandidate(BaseModel):
     variant: VehicleVariant
-    image_url: str | None = None
+    image_urls: list[str] = []
     total_score: float
     base_score: float
     risk_penalty: float

@@ -1,4 +1,70 @@
+import { useRef, useState } from "react";
 import type { ScoredCandidate } from "@/lib/api";
+
+function VehicleImageCarousel({ urls, alt }: { urls: string[]; alt: string }) {
+  const [index, setIndex] = useState(0);
+  const [broken, setBroken] = useState<Set<number>>(new Set());
+  const touchStartX = useRef<number | null>(null);
+
+  const visible = urls.map((url, i) => ({ url, i })).filter(({ i }) => !broken.has(i));
+  if (visible.length === 0) return null;
+
+  const pos = Math.min(index, visible.length - 1);
+  const current = visible[pos];
+
+  function go(delta: number) {
+    setIndex((prev) => {
+      const p = Math.min(prev, visible.length - 1);
+      return (p + delta + visible.length) % visible.length;
+    });
+  }
+
+  return (
+    <div className="vehicle-carousel">
+      <img
+        src={current.url}
+        alt={alt}
+        className="vehicle-image"
+        loading="lazy"
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0].clientX;
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartX.current === null) return;
+          const dx = e.changedTouches[0].clientX - touchStartX.current;
+          if (Math.abs(dx) > 40) go(dx > 0 ? -1 : 1);
+          touchStartX.current = null;
+        }}
+        onError={() => setBroken((prev) => new Set(prev).add(current.i))}
+      />
+      {visible.length > 1 && (
+        <>
+          <button
+            type="button"
+            className="carousel-btn prev"
+            onClick={() => go(-1)}
+            aria-label="Vorheriges Bild"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="carousel-btn next"
+            onClick={() => go(1)}
+            aria-label="Nächstes Bild"
+          >
+            ›
+          </button>
+          <div className="carousel-dots">
+            {visible.map((v) => (
+              <span key={v.i} className={`carousel-dot ${v.i === current.i ? "active" : ""}`} />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 const STATUS_LABELS: Record<string, { label: string; cls: string }> = {
   evidenzgestuetzt: { label: "evidenzgestützt", cls: "green" },
@@ -68,19 +134,11 @@ export default function ResultCard({
   const status = STATUS_LABELS[c.evidence.status] ?? STATUS_LABELS.unzureichend;
   return (
     <div className="card">
-      {c.image_url && (
-        // Bild zur Baureihe, keine verifizierte Aufnahme der exakten Variante
-        // (Farbe/Ausstattung/Baujahr aus Bildsuche nicht eingrenzbar) — rein
-        // zur groben visuellen Orientierung.
-        <img
-          src={c.image_url}
-          alt={variantTitle(c)}
-          className="vehicle-image"
-          loading="lazy"
-          onError={(e) => {
-            e.currentTarget.style.display = "none";
-          }}
-        />
+      {c.image_urls.length > 0 && (
+        // Bilder zur Baureihe, keine verifizierte Aufnahme der exakten
+        // Variante (Farbe/Ausstattung/Baujahr aus Bildsuche nicht
+        // eingrenzbar) — rein zur groben visuellen Orientierung.
+        <VehicleImageCarousel urls={c.image_urls} alt={variantTitle(c)} />
       )}
       <div className="result-head">
         <div>

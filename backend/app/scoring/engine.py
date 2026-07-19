@@ -332,7 +332,7 @@ def score_candidate(
 
     return ScoredCandidate(
         variant=dossier.variant,
-        image_url=dossier.image_url,
+        image_urls=dossier.image_urls,
         total_score=total,
         base_score=base,
         risk_penalty=penalty,
