@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -35,6 +36,41 @@ class Settings(BaseSettings):
     tavily_max_results_per_query: int = 4
 
     cors_origins: list[str] = ["http://localhost:3000"]
+
+    # Auth: Login ist für die ganze App Pflicht (nicht nur für die
+    # kostenpflichtigen Endpunkte) — die Seite verursacht echte API-Kosten,
+    # jedes Konto muss vom Admin manuell freigeschaltet werden, siehe
+    # is_approved auf app.models_db.User.
+    #
+    # Komma-getrennter String statt list[str]: pydantic-settings würde bei
+    # einem list[str]-Feld JSON-Syntax in der .env erwarten
+    # (ADMIN_EMAILS=["a@x.com"]) — für eine .env-Datei unpraktisch.
+    # alias nötig: ohne ihn erwartet pydantic-settings die Env-Var
+    # ADMIN_EMAILS_RAW (Feldname + Suffix), nicht ADMIN_EMAILS.
+    admin_emails_raw: str = Field(default="", alias="ADMIN_EMAILS")
+
+    session_ttl_days: int = 14
+    email_token_ttl_hours: int = 24
+    # True nur mit echtem HTTPS-Deployment — ein Secure-Cookie wird über
+    # reines http://localhost vom Browser gar nicht erst gesetzt.
+    cookie_secure: bool = False
+
+    # SMTP (Gmail — braucht ein App-Passwort, nicht das normale
+    # Google-Passwort, siehe backend/.env.example).
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    # true in Tests/lokaler Entwicklung ohne SMTP-Zugang — siehe
+    # app/auth/email.py MOCK_OUTBOX, kein echter Versand, keine Kosten.
+    mock_email: bool = False
+
+    # Für Verifizierungslinks in E-Mails (das Frontend, nicht das Backend).
+    frontend_base_url: str = "http://localhost:3000"
+
+    @property
+    def admin_emails(self) -> set[str]:
+        return {e.strip().lower() for e in self.admin_emails_raw.split(",") if e.strip()}
 
 
 settings = Settings()

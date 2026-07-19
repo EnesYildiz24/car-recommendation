@@ -5,7 +5,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routes import router
+from app.api.admin_routes import router as admin_router
+from app.api.auth_routes import router as auth_router
+from app.api.routes import public_router, router
 from app.config import settings
 from app.db import Base, engine
 
@@ -28,10 +30,16 @@ app = FastAPI(title="Modellberater MVP", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    # Cookies dürfen nur mit expliziter Origin-Liste (nie "*") cross-origin
+    # gesendet/empfangen werden — genau das ist hier schon der Fall.
+    allow_credentials=True,
     allow_methods=["*"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type", "X-Imba-CSRF"],
 )
+app.include_router(public_router)
 app.include_router(router)
+app.include_router(auth_router)
+app.include_router(admin_router)
 
 
 @app.exception_handler(Exception)

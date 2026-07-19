@@ -4,13 +4,23 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.auth.csrf import require_csrf_header
+from app.auth.dependencies import require_approved_user
 from app.db import get_db
 from app.models_db import Run
 from app.orchestrator import check_listing, execute_candidates_stage, research_and_rescore_variant
 from app.schemas.listing import ListingCheckResult
 from app.schemas.requirements import UserRequirements
 
-router = APIRouter(prefix="/api")
+# /health bleibt bewusst öffentlich (reiner Liveness-Check, keine Daten) —
+# eigener Router ohne Auth-Gate, damit es nicht versehentlich mitgesperrt wird.
+public_router = APIRouter(prefix="/api")
+
+# Login ist für die ganze restliche App Pflicht (nicht nur die
+# kostenpflichtigen Endpunkte) — die Seite verursacht echte API-Kosten,
+# jedes Konto muss vom Admin manuell freigeschaltet werden, siehe
+# app.models_db.User.is_approved.
+router = APIRouter(prefix="/api", dependencies=[Depends(require_approved_user)])
 
 
 class RunCreateRequest(BaseModel):
@@ -36,12 +46,12 @@ def _is_bare_url(text: str) -> bool:
     return bool(_BARE_URL_RE.fullmatch(text.strip()))
 
 
-@router.get("/health")
+@public_router.get("/health")
 def health() -> dict:
     return {"status": "ok"}
 
 
-@router.post("/runs", status_code=201)
+@router.post("/runs", status_code=201, dependencies=[Depends(require_csrf_header)])
 def create_run(
     payload: RunCreateRequest,
     background: BackgroundTasks,
@@ -70,7 +80,7 @@ def get_run(run_id: str, db: Session = Depends(get_db)) -> dict:
     }
 
 
-@router.post("/runs/{run_id}/research/{variant_key}")
+@router.post("/runs/{run_id}/research/{variant_key}", dependencies=[Depends(require_csrf_header)])
 def research_variant_endpoint(
     run_id: str, variant_key: str, db: Session = Depends(get_db)
 ) -> dict:
@@ -86,7 +96,7 @@ def research_variant_endpoint(
     return result.model_dump(mode="json")
 
 
-@router.post("/listing-check")
+@router.post("/listing-check", dependencies=[Depends(require_csrf_header)])
 def listing_check_endpoint(payload: ListingCheckRequest) -> ListingCheckResult:
     """Inseratprüfer (Schritt 2): Fahrzeug + Eckdaten aus dem Inserat
     identifizieren und gegen das recherchierte Dossier abgleichen. Läuft

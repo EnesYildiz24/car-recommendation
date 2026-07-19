@@ -1,12 +1,20 @@
 import os
 import tempfile
+import uuid
 from datetime import date
 
 import pytest
+from fastapi.testclient import TestClient
 
 os.environ["DATABASE_URL"] = f"sqlite:///{tempfile.mkdtemp()}/test.db"
 os.environ["MOCK_LLM"] = "true"
+os.environ["MOCK_EMAIL"] = "true"
 
+from app.auth import rate_limit  # noqa: E402
+from app.auth.email import MOCK_OUTBOX  # noqa: E402
+from app.db import SessionLocal  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models_db import User  # noqa: E402
 from app.schemas.requirements import UserRequirements  # noqa: E402
 from app.scoring.policy import load_policy  # noqa: E402
 
@@ -43,3 +51,43 @@ def policy():
 @pytest.fixture
 def requirements():
     return MOCK_REQUIREMENTS.model_copy(deep=True)
+
+
+@pytest.fixture(autouse=True)
+def _clear_mock_outbox():
+    MOCK_OUTBOX.clear()
+    yield
+    MOCK_OUTBOX.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiters():
+    for limiter in (
+        rate_limit.register_limiter,
+        rate_limit.login_ip_limiter,
+        rate_limit.login_email_limiter,
+        rate_limit.resend_verification_limiter,
+        rate_limit.verify_email_limiter,
+    ):
+        limiter.reset()
+
+
+@pytest.fixture
+def auth_client():
+    """Eingeloggter, verifizierter, freigeschalteter Nutzer mit CSRF-Header
+    — für Tests, die einfach nur an gesperrte Endpunkte rankommen müssen,
+    ohne den Registrierungs-/Freischalt-Flow selbst zu testen (dafür gibt
+    es test_auth.py/test_admin.py). Eigene, per Test eindeutige E-Mail,
+    da die Test-SQLite-DB über die ganze Session hinweg geteilt wird."""
+    email = f"user-{uuid.uuid4().hex[:12]}@example.com"
+    password = "testpassword123"
+    with TestClient(app) as client:
+        client.post("/api/auth/register", json={"email": email, "password": password})
+        with SessionLocal() as db:
+            user = db.query(User).filter_by(email=email).one()
+            user.is_email_verified = True
+            user.is_approved = True
+            db.commit()
+        client.post("/api/auth/login", json={"email": email, "password": password})
+        client.headers["X-Imba-CSRF"] = "1"
+        yield client

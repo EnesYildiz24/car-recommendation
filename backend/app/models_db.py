@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -52,3 +52,59 @@ class CandidateCache(Base):
     requirements_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
     candidates: Mapped[list] = mapped_column(JSON)
     last_updated: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class User(Base):
+    """Nutzerkonto. is_email_verified und is_approved sind zwei getrennte
+    Freischaltstufen — ein verifiziertes Konto darf noch lange nicht die
+    kostenpflichtigen Endpunkte nutzen, das entscheidet erst der Admin
+    manuell (siehe app/auth/dependencies.py: require_approved_user)."""
+
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255))
+    is_email_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_approved: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, onupdate=_now)
+
+
+class UserSession(Base):
+    """Serverseitige Session statt JWT — lässt sich sofort widerrufen (z. B.
+    wenn der Admin eine Freigabe zurückzieht), ohne Signing-Key-Verwaltung.
+    Absichtlich NICHT "Session" genannt — würde sqlalchemy.orm.Session
+    überall dort verdecken, wo beide zusammen importiert werden.
+    token_hash ist der SHA-256-Hash des Cookie-Werts — der rohe Token steht
+    nur im Cookie selbst, nie in der DB (ein DB-Leak liefert keine gültigen
+    Sitzungen)."""
+
+    __tablename__ = "user_sessions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class EmailToken(Base):
+    """Einmal-Tokens für E-Mail-Aktionen (aktuell nur Verifikation). purpose
+    ist bewusst ein Feld statt einer eigenen Tabelle pro Zweck — ein
+    späterer Passwort-Reset braucht dann nur purpose="password_reset",
+    keine Schema-Änderung. token_hash statt Klartext, gleicher Grund wie
+    bei UserSession."""
+
+    __tablename__ = "email_tokens"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    purpose: Mapped[str] = mapped_column(String(20), default="verify_email")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
