@@ -1,0 +1,100 @@
+{
+  "uid": "modellberater-costs",
+  "title": "Modellberater — Kosten & Performance",
+  "timezone": "browser",
+  "refresh": "30s",
+  "time": { "from": "now-24h", "to": "now" },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Geschätzte Kosten im Zeitraum (Haiku-Preise: $1/$5 je 1M Tokens)",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "fieldConfig": {
+        "defaults": { "unit": "currencyUSD", "decimals": 4 },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "queryType": "instant",
+          "expr": "sum(sum_over_time({job=\"docker\", service=\"backend\"} |~ `model=` | regexp `(?P<provider>Anthropic|OpenAI) '(?P<call>[a-z_]+)': (?P<duration_s>[0-9.]+)s.*?model=(?P<model>[^ ]+).*?tokens in=(?P<tokens_in>[0-9]+) out=(?P<tokens_out>[0-9]+)` | unwrap tokens_in [$__range]))"
+        },
+        {
+          "refId": "B",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "queryType": "instant",
+          "expr": "sum(sum_over_time({job=\"docker\", service=\"backend\"} |~ `model=` | regexp `(?P<provider>Anthropic|OpenAI) '(?P<call>[a-z_]+)': (?P<duration_s>[0-9.]+)s.*?model=(?P<model>[^ ]+).*?tokens in=(?P<tokens_in>[0-9]+) out=(?P<tokens_out>[0-9]+)` | unwrap tokens_out [$__range]))"
+        },
+        {
+          "refId": "C",
+          "datasource": { "type": "__expr__", "uid": "__expr__" },
+          "type": "math",
+          "expression": "$A * 0.000001 + $B * 0.000005"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "LLM-Aufrufe im Zeitraum",
+      "gridPos": { "h": 6, "w": 4, "x": 8, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] },
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "textMode": "auto",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "loki", "uid": "loki" },
+          "queryType": "instant",
+          "expr": "sum(count_over_time({job=\"docker\", service=\"backend\"} |~ `model=` [$__range]))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens pro Intervall (Input/Output, nach Modell)",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 6 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "fillOpacity": 60, "stacking": { "mode": "normal" } } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "range",
+          "legendFormat": "{{model}} in",
+          "expr": "sum by (model) (sum_over_time({job=\"docker\", service=\"backend\"} |~ `model=` | regexp `(?P<provider>Anthropic|OpenAI) '(?P<call>[a-z_]+)': (?P<duration_s>[0-9.]+)s.*?model=(?P<model>[^ ]+).*?tokens in=(?P<tokens_in>[0-9]+) out=(?P<tokens_out>[0-9]+)` | unwrap tokens_in [$__interval]))"
+        },
+        {
+          "refId": "B",
+          "queryType": "range",
+          "legendFormat": "{{model}} out",
+          "expr": "sum by (model) (sum_over_time({job=\"docker\", service=\"backend\"} |~ `model=` | regexp `(?P<provider>Anthropic|OpenAI) '(?P<call>[a-z_]+)': (?P<duration_s>[0-9.]+)s.*?model=(?P<model>[^ ]+).*?tokens in=(?P<tokens_in>[0-9]+) out=(?P<tokens_out>[0-9]+)` | unwrap tokens_out [$__interval]))"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Aufrufdauer nach Typ (Sekunden)",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 14 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "targets": [
+        {
+          "refId": "A",
+          "queryType": "range",
+          "legendFormat": "{{provider}} {{call}}",
+          "expr": "avg by (provider, call) (avg_over_time({job=\"docker\", service=\"backend\"} |~ `model=` | regexp `(?P<provider>Anthropic|OpenAI) '(?P<call>[a-z_]+)': (?P<duration_s>[0-9.]+)s.*?model=(?P<model>[^ ]+).*?tokens in=(?P<tokens_in>[0-9]+) out=(?P<tokens_out>[0-9]+)` | unwrap duration_s [$__interval]))"
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 39,
+  "version": 1
+}
