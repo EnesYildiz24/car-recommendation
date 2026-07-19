@@ -134,10 +134,12 @@ export default function ResultCard({
   const status = STATUS_LABELS[c.evidence.status] ?? STATUS_LABELS.unzureichend;
   return (
     <div className="card">
-      {c.image_urls.length > 0 && (
+      {(c.image_urls?.length ?? 0) > 0 && (
         // Bilder zur Baureihe, keine verifizierte Aufnahme der exakten
         // Variante (Farbe/Ausstattung/Baujahr aus Bildsuche nicht
-        // eingrenzbar) — rein zur groben visuellen Orientierung.
+        // eingrenzbar) — rein zur groben visuellen Orientierung. Optional
+        // Chaining nötig: ältere im localStorage/DB gespeicherte Runs
+        // (vor der Bilder-Umstellung) haben image_urls noch gar nicht.
         <VehicleImageCarousel urls={c.image_urls} alt={variantTitle(c)} />
       )}
       <div className="result-head">
