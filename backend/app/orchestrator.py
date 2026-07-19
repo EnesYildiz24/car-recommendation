@@ -12,6 +12,8 @@ interessiert (Kostenkontrolle):
 Statusmodell: profil → kandidaten → kandidaten_bereit (bei Fehlern: fehler).
 """
 
+import hashlib
+import json
 import logging
 from datetime import date, datetime, timedelta, timezone
 
@@ -22,7 +24,7 @@ from app.db import SessionLocal
 from app.llm.candidates import generate_candidates
 from app.llm.listing import extract_listing_facts
 from app.llm.research import research_variant
-from app.models_db import DossierCache, Run
+from app.models_db import CandidateCache, DossierCache, Run
 from app.prefilter import prefilter
 from app.schemas.listing import ListingCheckResult
 from app.schemas.requirements import UserRequirements
@@ -36,17 +38,43 @@ from app.scoring.policy import load_policy
 logger = logging.getLogger(__name__)
 
 
+def _cache_is_fresh(last_updated: datetime, max_age_days: int) -> bool:
+    last = last_updated if last_updated.tzinfo else last_updated.replace(tzinfo=timezone.utc)
+    return datetime.now(timezone.utc) - last < timedelta(days=max_age_days)
+
+
+def _requirements_hash(req: UserRequirements) -> str:
+    payload = json.dumps(req.model_dump(mode="json"), sort_keys=True)
+    return hashlib.sha256(payload.encode()).hexdigest()
+
+
+def _get_or_generate_candidates(db: Session, req: UserRequirements) -> list[CandidateVariant]:
+    """Kandidatenlisten sind pro Anforderungsprofil gecacht — identisches
+    Profil (Reload, "Neu starten", zweiter Versuch) kostet keinen erneuten
+    Kandidatengenerierungs-Call."""
+    key = _requirements_hash(req)
+    cached = db.get(CandidateCache, key)
+    if cached is not None and _cache_is_fresh(cached.last_updated, settings.candidate_cache_max_age_days):
+        logger.info("Kandidaten-Cache-Treffer: %s", key)
+        return [CandidateVariant.model_validate(c) for c in cached.candidates]
+
+    candidates = generate_candidates(req)
+    payload = [c.model_dump(mode="json") for c in candidates]
+    if cached is None:
+        db.add(CandidateCache(requirements_hash=key, candidates=payload))
+    else:
+        cached.candidates = payload
+        cached.last_updated = datetime.now(timezone.utc)
+    db.commit()
+    return candidates
+
+
 def _get_or_research_dossier(db: Session, variant: VehicleVariant) -> VehicleDossier:
     key = variant.variant_key
     cached = db.get(DossierCache, key)
-    if cached is not None:
-        last = cached.last_updated
-        if last.tzinfo is None:
-            last = last.replace(tzinfo=timezone.utc)
-        age = datetime.now(timezone.utc) - last
-        if age < timedelta(days=settings.dossier_max_age_days):
-            logger.info("Dossier-Cache-Treffer: %s", key)
-            return VehicleDossier.model_validate(cached.dossier)
+    if cached is not None and _cache_is_fresh(cached.last_updated, settings.dossier_max_age_days):
+        logger.info("Dossier-Cache-Treffer: %s", key)
+        return VehicleDossier.model_validate(cached.dossier)
 
     logger.info("Recherchiere Variante: %s", key)
     try:
@@ -87,7 +115,7 @@ def execute_candidates_stage(run_id: str) -> None:
         run.policy_version = policy.version
 
         _set_status(db, run, "kandidaten")
-        candidates = generate_candidates(req)
+        candidates = _get_or_generate_candidates(db, req)
         kept, prefilter_log = prefilter(req, candidates, policy)
         run.candidates = [c.model_dump(mode="json") for c in candidates]
         run.prefilter_log = prefilter_log

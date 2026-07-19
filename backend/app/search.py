@@ -84,13 +84,22 @@ def gather_research_text(queries: list[str], max_results_per_query: int | None =
     erwartet (Titel, URL, Datum falls bekannt, Textauszug)."""
     limit = max_results_per_query or settings.tavily_max_results_per_query
     sections = []
+    seen_urls: set[str] = set()
     for query in queries:
         results = _tavily_search(query, max_results=limit)
         logger.info("Tavily '%s': %d Ergebnisse", query, len(results))
-        if not results:
+        # Verschiedene Suchbegriffe (z. B. "Probleme" und "Schwachstellen")
+        # treffen oft dieselbe Seite (ADAC/TÜV-Berichte tauchen mehrfach
+        # auf) — jedes Duplikat wäre unnötiger Input-Text für die
+        # Extraktion. Erste Fundstelle gewinnt, Rest wird übersprungen.
+        fresh = [r for r in results if r.get("url") not in seen_urls]
+        if len(fresh) < len(results):
+            logger.info("Tavily '%s': %d Duplikate übersprungen", query, len(results) - len(fresh))
+        seen_urls.update(r.get("url") for r in fresh)
+        if not fresh:
             continue
         lines = [f'Suche: "{query}"']
-        for r in results:
+        for r in fresh:
             title = r.get("title", "")
             url = r.get("url", "")
             content = r.get("content", "")

@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-5-mini"
 
     dossier_max_age_days: int = 90
+    # Kandidatenlisten sind weniger flüchtig als Zuverlässigkeitsdaten
+    # (Marktpreise/Modellauswahl ändern sich langsam), gleicher Zeitraum
+    # wie beim Dossier-Cache ist trotzdem ein vernünftiger Standard.
+    candidate_cache_max_age_days: int = 90
 
     # Externe Such-API statt der providereigenen Websuche von Claude/OpenAI.
     # Grund: Haiku kann nur die einfache Claude-Websuche ohne serverseitige

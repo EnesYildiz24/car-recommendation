@@ -40,3 +40,15 @@ class DossierCache(Base):
     variant_key: Mapped[str] = mapped_column(String(200), primary_key=True)
     dossier: Mapped[dict] = mapped_column(JSON)
     last_updated: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class CandidateCache(Base):
+    """Kandidatenlisten werden pro Anforderungsprofil gecacht (Hash über die
+    Requirements) — ein identisches Profil (Reload, "Neu starten", zweiter
+    Versuch) kostet keinen erneuten Kandidatengenerierungs-Call."""
+
+    __tablename__ = "candidate_cache"
+
+    requirements_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    candidates: Mapped[list] = mapped_column(JSON)
+    last_updated: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
