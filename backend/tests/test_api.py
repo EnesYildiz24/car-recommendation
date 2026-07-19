@@ -1,25 +1,9 @@
-"""End-to-End im Mock-Modus: Intake → Kandidatenliste → Recherche pro
-Fahrzeug (auf Anfrage) → Ergebnis, mit allen Abnahmeregeln."""
+"""End-to-End im Mock-Modus: Kandidatenliste → Recherche pro Fahrzeug
+(auf Anfrage) → Ergebnis, mit allen Abnahmeregeln."""
 
 from fastapi.testclient import TestClient
 
-from app.llm.intake import MOCK_QUESTIONS
 from app.main import app
-
-
-def _complete_intake(client: TestClient) -> dict:
-    messages = []
-    reply = None
-    for _ in range(len(MOCK_QUESTIONS) + 1):
-        messages.append({"role": "user", "content": "ok"})
-        response = client.post("/api/intake", json={"messages": messages})
-        assert response.status_code == 200
-        data = response.json()
-        if data["complete"]:
-            return data
-        messages.append({"role": "assistant", "content": data["reply"]})
-        reply = data["reply"]
-    raise AssertionError(f"Intake wurde nie complete, letzte Frage: {reply}")
 
 
 def _research_all(client: TestClient, run_id: str, candidates: list[dict]) -> dict:
@@ -33,12 +17,11 @@ def _research_all(client: TestClient, run_id: str, candidates: list[dict]) -> di
     return result
 
 
-def test_full_run_mock_mode():
+def test_full_run_mock_mode(requirements):
     with TestClient(app) as client:
-        intake = _complete_intake(client)
-        assert intake["requirements"] is not None
-
-        created = client.post("/api/runs", json={"requirements": intake["requirements"]})
+        created = client.post(
+            "/api/runs", json={"requirements": requirements.model_dump(mode="json")}
+        )
         assert created.status_code == 201
         run_id = created.json()["run_id"]
 
@@ -97,10 +80,11 @@ def test_full_run_mock_mode():
         assert any("BMW" in entry for entry in result["prefilter_log"])
 
 
-def test_research_unknown_variant_returns_404():
+def test_research_unknown_variant_returns_404(requirements):
     with TestClient(app) as client:
-        intake = _complete_intake(client)
-        created = client.post("/api/runs", json={"requirements": intake["requirements"]})
+        created = client.post(
+            "/api/runs", json={"requirements": requirements.model_dump(mode="json")}
+        )
         run_id = created.json()["run_id"]
         client.get(f"/api/runs/{run_id}")  # Kandidatenstufe abwarten (synchron im Mock)
         response = client.post(f"/api/runs/{run_id}/research/gibtsnicht")

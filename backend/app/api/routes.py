@@ -5,17 +5,12 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.llm.intake import ChatMessage, IntakeResult, run_intake
 from app.models_db import Run
 from app.orchestrator import check_listing, execute_candidates_stage, research_and_rescore_variant
 from app.schemas.listing import ListingCheckResult
 from app.schemas.requirements import UserRequirements
 
 router = APIRouter(prefix="/api")
-
-
-class IntakeRequest(BaseModel):
-    messages: list[ChatMessage]
 
 
 class RunCreateRequest(BaseModel):
@@ -44,11 +39,6 @@ def _is_bare_url(text: str) -> bool:
 @router.get("/health")
 def health() -> dict:
     return {"status": "ok"}
-
-
-@router.post("/intake")
-def intake(payload: IntakeRequest) -> IntakeResult:
-    return run_intake(payload.messages)
 
 
 @router.post("/runs", status_code=201)
