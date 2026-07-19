@@ -173,7 +173,12 @@ def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleD
                 max_tokens=8192,
                 tools=[
                     {
-                        "type": "web_search_20260209",
+                        # _20260209 (dynamische Filterung) verlangt laut Anthropic
+                        # mindestens Opus 4.6/Sonnet 4.6 — auf Haiku 4.5 (unser
+                        # Standardmodell) schlägt er mit 400 "does not support
+                        # programmatic tool calling" fehl. Basis-Variante läuft
+                        # auf allen Modellstufen.
+                        "type": "web_search_20250305",
                         "name": "web_search",
                         "max_uses": settings.research_max_searches,
                     }
