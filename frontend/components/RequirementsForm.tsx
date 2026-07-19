@@ -46,25 +46,79 @@ const RISK_LEVELS = [
 
 // Angelehnt an die üblichen Filterlisten von AutoScout24/Kleinanzeigen —
 // dieselbe Sprache, die auch die "Passende Inserate suchen"-Links ansteuern.
-const EQUIPMENT = [
-  "Klimaautomatik",
-  "Sitzheizung",
-  "Lenkradheizung",
-  "Tempomat",
-  "Adaptiver Tempomat",
-  "Einparkhilfe / Rückfahrkamera",
-  "Navigationssystem",
-  "Apple CarPlay / Android Auto",
-  "Bluetooth-Freisprecheinrichtung",
-  "Schiebedach / Panoramadach",
-  "Anhängerkupplung",
-  "LED-Scheinwerfer",
-  "Keyless Go",
-  "Elektrische Sitzverstellung",
-  "Ledersitze",
-  "Standheizung",
-  "Allradantrieb",
-  "Head-up-Display",
+const EQUIPMENT_CATEGORIES: { label: string; items: string[] }[] = [
+  {
+    label: "Komfort",
+    items: [
+      "Klimaautomatik",
+      "Klimaautomatik (Mehrzonen)",
+      "Sitzheizung vorne",
+      "Sitzheizung hinten",
+      "Lenkradheizung",
+      "Sitzbelüftung",
+      "Standheizung",
+      "Elektrische Sitzverstellung",
+      "Sitze mit Memory-Funktion",
+      "Massagesitze",
+      "Elektrische Heckklappe",
+      "Elektrische Fensterheber",
+      "Ambientebeleuchtung",
+      "Regensensor",
+      "Lichtsensor",
+    ],
+  },
+  {
+    label: "Assistenzsysteme & Sicherheit",
+    items: [
+      "Tempomat",
+      "Adaptiver Tempomat",
+      "Spurhalteassistent",
+      "Spurwechselassistent",
+      "Notbremsassistent",
+      "Totwinkelassistent",
+      "Verkehrszeichenerkennung",
+      "Müdigkeitswarner",
+      "Fernlichtassistent",
+      "Einparkhilfe / Rückfahrkamera",
+      "360°-Kamera",
+      "Parklenkassistent",
+      "Berganfahrhilfe",
+    ],
+  },
+  {
+    label: "Infotainment",
+    items: [
+      "Navigationssystem",
+      "Apple CarPlay / Android Auto",
+      "Bluetooth-Freisprecheinrichtung",
+      "DAB+ Radio",
+      "Head-up-Display",
+      "Digitales Kombiinstrument",
+      "Premium-Soundsystem",
+      "WLAN-Hotspot",
+    ],
+  },
+  {
+    label: "Exterieur",
+    items: [
+      "LED-Scheinwerfer",
+      "Matrix-LED-Scheinwerfer",
+      "Xenon-Scheinwerfer",
+      "Schiebedach / Panoramadach",
+      "Anhängerkupplung",
+      "Leichtmetallfelgen",
+      "Dachreling",
+      "Getönte Scheiben",
+    ],
+  },
+  {
+    label: "Innenausstattung",
+    items: ["Ledersitze", "Sportsitze", "Keyless Go"],
+  },
+  {
+    label: "Antrieb & Fahrwerk",
+    items: ["Allradantrieb", "Sportfahrwerk", "Luftfederung", "Differentialsperre"],
+  },
 ];
 
 function toggle(list: string[], key: string): string[] {
@@ -86,16 +140,25 @@ function EquipmentChecklist({
   onChange: (next: string[]) => void;
 }) {
   return (
-    <div className="equipment-grid">
-      {EQUIPMENT.map((item) => (
-        <label key={item} className="equipment-item">
-          <input
-            type="checkbox"
-            checked={selected.includes(item)}
-            onChange={() => onChange(toggle(selected, item))}
-          />
-          {item}
-        </label>
+    <div>
+      {EQUIPMENT_CATEGORIES.map((cat) => (
+        <div key={cat.label} style={{ marginBottom: "0.75rem" }}>
+          <div className="section-label" style={{ marginBottom: "0.3rem" }}>
+            {cat.label}
+          </div>
+          <div className="equipment-grid">
+            {cat.items.map((item) => (
+              <label key={item} className="equipment-item">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(item)}
+                  onChange={() => onChange(toggle(selected, item))}
+                />
+                {item}
+              </label>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );
