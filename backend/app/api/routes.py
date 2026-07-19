@@ -1,3 +1,5 @@
+import re
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -26,6 +28,17 @@ class RunCreateResponse(BaseModel):
 
 class ListingCheckRequest(BaseModel):
     listing_text: str
+
+
+_BARE_URL_RE = re.compile(r"^https?://\S+$")
+
+
+def _is_bare_url(text: str) -> bool:
+    """True, wenn der komplette Text nur ein einzelner Link ist. Wir rufen
+    Links (noch) nicht ab — würde die KI hier trotzdem einen Preis/
+    Kilometerstand/Baujahr "erkennen", hätte sie ihn aus der URL-Struktur
+    oder allgemeinem Modellwissen erfunden, nicht aus echten Inseratdaten."""
+    return bool(_BARE_URL_RE.fullmatch(text.strip()))
 
 
 @router.get("/health")
@@ -89,6 +102,16 @@ def listing_check_endpoint(payload: ListingCheckRequest) -> ListingCheckResult:
     identifizieren und gegen das recherchierte Dossier abgleichen. Läuft
     synchron — Sekunden bis niedrige Zehnersekunden, wie die Recherche
     pro Kandidat."""
-    if not payload.listing_text.strip():
+    text = payload.listing_text.strip()
+    if not text:
         raise HTTPException(status_code=400, detail="Inseratstext ist leer")
-    return check_listing(payload.listing_text)
+    if _is_bare_url(text):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Nur ein Link erkannt, kein Inseratstext. Links können aktuell nicht "
+                "automatisch abgerufen werden — bitte den Beschreibungstext des Inserats "
+                "einfügen (Titel, Ausstattung, Preis, Laufleistung, Erstzulassung)."
+            ),
+        )
+    return check_listing(text)

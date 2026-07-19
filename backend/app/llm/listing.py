@@ -32,6 +32,15 @@ Regeln:
 - seller_type: privat | haendler | unbekannt.
 - Steht ein Wert nicht im Text: null eintragen und in extraction_notes
   vermerken. Niemals schätzen oder erfinden.
+- WICHTIG: Du hast keinen Zugriff auf Links — eine URL im Text ist nur
+  eine Zeichenkette, kein abrufbarer Inhalt. Enthält der Text kaum mehr
+  als einen Link (z. B. nur ein Modellname in der URL, aber keine
+  echten Angaben zu Preis/Kilometerstand/Erstzulassung im Fließtext),
+  dann price/mileage_km/first_registration_year = null setzen und in
+  extraction_notes vermerken, dass der Text keine verwertbaren Eckdaten
+  enthielt. NIEMALS Preis, Kilometerstand oder Baujahr aus der URL-
+  Struktur, dem Modellnamen oder allgemeinem Wissen über das Modell
+  ableiten oder schätzen.
 
 Inserat:
 {listing_text}"""

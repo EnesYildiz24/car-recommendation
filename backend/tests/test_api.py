@@ -143,3 +143,21 @@ def test_listing_check_empty_text_rejected():
     with TestClient(app) as client:
         response = client.post("/api/listing-check", json={"listing_text": "   "})
         assert response.status_code == 400
+
+
+def test_listing_check_bare_url_rejected():
+    """Ein reiner Link darf nie an die Extraktion gehen — sonst erfindet
+    die KI Preis/Laufleistung/Baujahr aus der URL-Struktur statt null zu
+    melden (live reproduziert: mobile.de-Link -> erfundener Neuwagenpreis)."""
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/listing-check",
+            json={
+                "listing_text": (
+                    "https://suchen.mobile.de/auto-inserat/volkswagen-golf-viii-"
+                    "1-5-tsi-ehybrid-style-pano-matrix-led-potsdam/443501826.html"
+                )
+            },
+        )
+        assert response.status_code == 400
+        assert "Link" in response.json()["detail"]

@@ -107,7 +107,16 @@ async function post<T>(path: string, body: unknown): Promise<T> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`API-Fehler ${res.status}`);
+  if (!res.ok) {
+    // FastAPI liefert Fehlertexte als {"detail": "..."} — die sind für den
+    // Nutzer oft handlungsrelevant (z. B. "nur ein Link erkannt"), nicht
+    // nur ein Statuscode.
+    const detail = await res
+      .json()
+      .then((d) => (typeof d?.detail === "string" ? d.detail : null))
+      .catch(() => null);
+    throw new Error(detail ?? `API-Fehler ${res.status}`);
+  }
   return res.json();
 }
 

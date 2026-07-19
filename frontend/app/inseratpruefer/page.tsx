@@ -24,8 +24,8 @@ export default function Inseratpruefer() {
     try {
       const r = await checkListing(text);
       setResult(r);
-    } catch {
-      setError("Prüfung fehlgeschlagen. Bitte erneut versuchen.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Prüfung fehlgeschlagen. Bitte erneut versuchen.");
     } finally {
       setLoading(false);
     }
@@ -80,8 +80,10 @@ export default function Inseratpruefer() {
           )}
         </button>
         <p className="hint" style={{ marginTop: "0.6rem" }}>
-          Kostet eine Websuche zur erkannten Variante (Sekunden bis niedrige Zehnersekunden) —
-          bereits recherchierte Modelle kommen kostenlos aus dem Cache.
+          Bitte den Beschreibungstext des Inserats einfügen, nicht nur den Link — Links können
+          wir noch nicht automatisch abrufen. Kostet eine Websuche zur erkannten Variante
+          (Sekunden bis niedrige Zehnersekunden) — bereits recherchierte Modelle kommen
+          kostenlos aus dem Cache.
         </p>
       </div>
 
