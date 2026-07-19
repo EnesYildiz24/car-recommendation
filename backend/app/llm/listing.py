@@ -25,7 +25,7 @@ Regeln:
 - variant: identifiziere Marke, Modell, Generation, Motorname (falls
   erkennbar Motorcode), Leistung, Kraftstoffart, Getriebeart und den
   Bauzeitraum der GENERATION (nicht nur des konkreten Fahrzeugjahrs).
-  fuel_type: benzin | diesel | hybrid; gearbox: automatik | schaltung;
+  fuel_type: benzin | diesel | hybrid | autogas | erdgas; gearbox: automatik | schaltung;
   body_type: kleinwagen | kompakt | kombi | limousine | suv | van |
   cabrio | coupe | sportwagen | pickup.
 - identification_confidence (0-100): wie sicher du Marke/Modell/Motor/

@@ -233,6 +233,8 @@ def check_points(dossier: VehicleDossier) -> list[str]:
     points = ["Servicehistorie und HU-Protokolle vorlegen lassen", "Probefahrt mit kaltem Motor"]
     if dossier.variant.fuel_type == "hybrid":
         points.append("Zustand der Hybridbatterie prüfen lassen")
+    if dossier.variant.fuel_type in ("autogas", "erdgas"):
+        points.append("Gasanlagen-TÜV (alle 2 Jahre) und Tankventil-Prüfdatum vorlegen lassen")
     for issue in sorted(dossier.known_issues, key=lambda i: -i.severity):
         if issue.severity >= 3:
             points.append(f"Gezielt prüfen: {issue.claim}")

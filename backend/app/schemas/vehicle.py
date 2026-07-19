@@ -24,7 +24,10 @@ BodyType = Literal[
     "sportwagen",
     "pickup",
 ]
-FuelType = Literal["benzin", "diesel", "hybrid"]
+# Wasserstoff (Brennstoffzelle) bewusst nicht dabei — technisch näher an
+# E-Autos (Elektromotor, eigene Policy nötig) und am deutschen Gebraucht-
+# markt verschwindend selten, gleicher Grund wie der E-Auto-Ausschluss.
+FuelType = Literal["benzin", "diesel", "hybrid", "autogas", "erdgas"]
 Gearbox = Literal["automatik", "schaltung"]
 
 

@@ -20,13 +20,15 @@ const GEARBOXES = [
   { key: "schaltung", label: "Schaltung" },
 ];
 
-// Nur Benzin/Diesel/Hybrid: Elektro und Plug-in-Hybrid sind laut Planung
-// bewusst noch außen vor (brauchen eigene Scoring-Regeln für Batterie/
-// Reichweite) — das Backend würde andere Werte ohnehin ablehnen.
+// Elektro, Plug-in-Hybrid und Wasserstoff sind laut Planung bewusst noch
+// außen vor (brauchen eigene Scoring-Regeln für Batterie/Reichweite bzw.
+// Tankstellennetz) — das Backend würde andere Werte ohnehin ablehnen.
 const FUELS = [
   { key: "benzin", label: "Benzin" },
   { key: "diesel", label: "Diesel" },
   { key: "hybrid", label: "Hybrid" },
+  { key: "autogas", label: "Autogas (LPG)" },
+  { key: "erdgas", label: "Erdgas (CNG)" },
 ];
 
 // priorities wird aktuell nur gespeichert und angezeigt, fließt aber noch
@@ -50,6 +52,7 @@ const EQUIPMENT_CATEGORIES: { label: string; items: string[] }[] = [
   {
     label: "Komfort",
     items: [
+      "Klimaanlage (manuell)",
       "Klimaautomatik",
       "Klimaautomatik (Mehrzonen)",
       "Sitzheizung vorne",
@@ -65,6 +68,7 @@ const EQUIPMENT_CATEGORIES: { label: string; items: string[] }[] = [
       "Ambientebeleuchtung",
       "Regensensor",
       "Lichtsensor",
+      "Isofix-Befestigung",
     ],
   },
   {
@@ -79,6 +83,9 @@ const EQUIPMENT_CATEGORIES: { label: string; items: string[] }[] = [
       "Verkehrszeichenerkennung",
       "Müdigkeitswarner",
       "Fernlichtassistent",
+      "Nebelscheinwerfer",
+      "Reifendruckkontrollsystem",
+      "Notrufsystem (eCall)",
       "Einparkhilfe / Rückfahrkamera",
       "360°-Kamera",
       "Parklenkassistent",
@@ -96,6 +103,8 @@ const EQUIPMENT_CATEGORIES: { label: string; items: string[] }[] = [
       "Digitales Kombiinstrument",
       "Premium-Soundsystem",
       "WLAN-Hotspot",
+      "USB-Anschluss",
+      "Kabellose Smartphone-Ladeschale",
     ],
   },
   {
@@ -109,15 +118,24 @@ const EQUIPMENT_CATEGORIES: { label: string; items: string[] }[] = [
       "Leichtmetallfelgen",
       "Dachreling",
       "Getönte Scheiben",
+      "Sportauspuff",
+      "Metallic-Lackierung",
     ],
   },
   {
     label: "Innenausstattung",
-    items: ["Ledersitze", "Sportsitze", "Keyless Go"],
+    items: ["Ledersitze", "Sportsitze", "Keyless Go", "Lederlenkrad", "Multifunktionslenkrad"],
   },
   {
     label: "Antrieb & Fahrwerk",
-    items: ["Allradantrieb", "Sportfahrwerk", "Luftfederung", "Differentialsperre"],
+    items: [
+      "Allradantrieb",
+      "Sportfahrwerk",
+      "Luftfederung",
+      "Differentialsperre",
+      "Anhängelast erhöht",
+      "Niveauregulierung",
+    ],
   },
 ];
 
