@@ -1,9 +1,20 @@
 import re
 from datetime import datetime, timezone
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
 from app.schemas.evidence import EvidenceClaim
+
+# Feste Wertebereiche statt freiem Text — sowohl Kandidatengenerierung als
+# auch Bedarfsermittlung sind unabhängige LLM-Aufrufe. Bei freiem list[str]
+# schreibt das eine z. B. "Automatik" (Nutzer-Wortlaut übernommen) und das
+# andere "automatik", und ein reiner String-Vergleich im Prefilter/Scoring
+# lehnt dann jede Variante ab, obwohl sie inhaltlich passt. Literal erzwingt
+# über die Structured-Outputs-Grammatik dieselbe Schreibweise auf beiden Seiten.
+BodyType = Literal["kleinwagen", "kompakt", "kombi", "limousine", "suv", "van"]
+FuelType = Literal["benzin", "diesel", "hybrid"]
+Gearbox = Literal["automatik", "schaltung"]
 
 
 class VehicleVariant(BaseModel):
@@ -13,12 +24,12 @@ class VehicleVariant(BaseModel):
     make: str
     model: str
     generation: str
-    body_type: str
+    body_type: BodyType
     engine_name: str
     engine_code: str | None = None
     power_kw: int | None = None
-    fuel_type: str  # benzin | diesel | hybrid
-    gearbox: str  # automatik | schaltung
+    fuel_type: FuelType
+    gearbox: Gearbox
     production_start: int
     production_end: int | None = None
     identification_confidence: int = Field(ge=0, le=100)

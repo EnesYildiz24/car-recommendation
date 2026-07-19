@@ -57,6 +57,19 @@ nicht genannt hat — frage nach. Nur wo requirements ein Feld zwingend braucht
 und der Nutzer explizit keine Präferenz hat, setze einen neutralen Wert.
 Antworte immer auf Deutsch.
 
+Wenn der Stadtanteil bekannt ist, leite den Autobahnanteil als 100 minus
+Stadtanteil ab (Landstraße zählt zu Autobahn) — frage nicht getrennt danach.
+
+WICHTIG für requirements — diese Felder akzeptieren NUR exakt diese
+kleingeschriebenen Werte (bilde die Wortwahl des Nutzers darauf ab, z. B.
+"SUV" → "suv", "Kompaktklasse" → "kompakt", "Automatik" → "automatik"):
+- gearbox_preferences: "automatik", "schaltung"
+- fuel_preferences: "benzin", "diesel", "hybrid"
+- body_types: "kleinwagen", "kompakt", "kombi", "limousine", "suv", "van"
+- risk_tolerance: "niedrig", "mittel", "hoch"
+Andere Wörter des Nutzers für dieselbe Sache (z. B. "Vollhybrid") ordne dem
+passenden Wert aus dieser Liste zu, erfinde keine neuen Werte.
+
 Fülle außerdem next_input passend zur JEWEILS GESTELLTEN Frage, damit die
 Oberfläche das richtige Eingabeelement zeigt (Zahlenfeld statt Freitext-Tippen
 usw.). Regeln:
