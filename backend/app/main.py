@@ -1,8 +1,9 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.api.routes import router
 from app.config import settings
@@ -12,6 +13,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -30,3 +32,14 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(router)
+
+
+@app.exception_handler(Exception)
+async def log_unhandled_exception(request: Request, exc: Exception) -> JSONResponse:
+    """Jeder unbehandelte Fehler landet strukturiert im Log (mit Pfad und
+    Methode statt nur als roher Traceback) — sichtbar im Grafana-Panel
+    "Fehler und Warnungen", ohne dass man manuell reproduzieren muss."""
+    logger.exception("Unbehandelter Fehler bei %s %s", request.method, request.url.path)
+    return JSONResponse(
+        status_code=500, content={"detail": "Interner Fehler — bitte erneut versuchen."}
+    )

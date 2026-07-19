@@ -1,3 +1,5 @@
+import logging
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import TypeVar
@@ -11,6 +13,8 @@ from app.config import settings
 FIXTURE_DIR = Path(__file__).parent / "fixtures"
 
 T = TypeVar("T", bound=BaseModel)
+
+logger = logging.getLogger(__name__)
 
 
 def resolve_provider() -> str:
@@ -49,6 +53,7 @@ def anthropic_structured(
     messages: list[dict],
     system: str | None = None,
     tool_name: str = "extract",
+    timeout: float = 60.0,
 ) -> T | None:
     """Erzwingt strukturierte Ausgabe über einen Tool-Call statt über
     output_config.format (was client.messages.parse() intern nutzt).
@@ -57,25 +62,61 @@ def anthropic_structured(
     längeren Konversationen minutenlang hängen und mit stop_reason=max_tokens
     bei praktisch leerem Text abbrechen (live beobachtet: bis zu 207s). Der
     Tool-Use-Weg liefert dieselbe Struktur zuverlässig und in Sekunden.
+
+    Jeder Aufruf wird mit Dauer, stop_reason und Tokenverbrauch geloggt, und
+    ein hartes Timeout verhindert, dass ein hängender Call die Anfrage
+    unbegrenzt blockiert — beides fehlte, als wir den obigen Hänger zuerst
+    debuggen mussten (nur per manueller Live-Reproduktion sichtbar).
     """
     kwargs: dict = {}
     if system is not None:
         kwargs["system"] = system
-    response = client.messages.create(
-        model=model,
-        max_tokens=max_tokens,
-        tools=[
-            {
-                "name": tool_name,
-                "description": "Liefert das Ergebnis in strukturierter Form.",
-                "input_schema": schema_model.model_json_schema(),
-            }
-        ],
-        tool_choice={"type": "tool", "name": tool_name},
-        messages=messages,
-        **kwargs,
+    started = time.monotonic()
+    try:
+        response = client.with_options(timeout=timeout).messages.create(
+            model=model,
+            max_tokens=max_tokens,
+            tools=[
+                {
+                    "name": tool_name,
+                    "description": "Liefert das Ergebnis in strukturierter Form.",
+                    "input_schema": schema_model.model_json_schema(),
+                }
+            ],
+            tool_choice={"type": "tool", "name": tool_name},
+            messages=messages,
+            **kwargs,
+        )
+    except Exception:
+        logger.exception(
+            "Anthropic '%s' fehlgeschlagen nach %.1fs (model=%s, max_tokens=%d, timeout=%.0fs)",
+            tool_name,
+            time.monotonic() - started,
+            model,
+            max_tokens,
+            timeout,
+        )
+        raise
+
+    duration = time.monotonic() - started
+    tool_block = next(
+        (b for b in response.content if b.type == "tool_use" and b.name == tool_name), None
     )
-    for block in response.content:
-        if block.type == "tool_use" and block.name == tool_name:
-            return schema_model.model_validate(block.input)
-    return None
+    logger.info(
+        "Anthropic '%s': %.1fs | stop_reason=%s | tokens in=%d out=%d | tool_use=%s",
+        tool_name,
+        duration,
+        response.stop_reason,
+        response.usage.input_tokens,
+        response.usage.output_tokens,
+        tool_block is not None,
+    )
+    if tool_block is None:
+        logger.warning(
+            "Anthropic '%s' lieferte keinen Tool-Use-Block (stop_reason=%s, %.1fs)",
+            tool_name,
+            response.stop_reason,
+            duration,
+        )
+        return None
+    return schema_model.model_validate(tool_block.input)

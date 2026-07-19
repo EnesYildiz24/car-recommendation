@@ -11,6 +11,7 @@ mit Quellen-URLs, (2) ein Parse-Schritt extrahiert strukturierte Claims.
 
 import json
 import logging
+import time
 from typing import Literal
 
 from pydantic import BaseModel
@@ -161,25 +162,46 @@ def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleD
         }
     ]
     response = None
-    for _ in range(6):
-        response = client.messages.create(
-            model=settings.anthropic_model,
-            # Zusammenfassung mehrerer Quellen als Fließtext — braucht mehr
-            # Raum als Intake/Kandidaten, aber 16000 war unnötig und hat
-            # messbar Latenz gekostet (siehe intake.py).
-            max_tokens=8192,
-            tools=[
-                {
-                    "type": "web_search_20260209",
-                    "name": "web_search",
-                    "max_uses": settings.research_max_searches,
-                }
-            ],
-            messages=messages,
+    started = time.monotonic()
+    for round_num in range(6):
+        try:
+            response = client.with_options(timeout=120.0).messages.create(
+                model=settings.anthropic_model,
+                # Zusammenfassung mehrerer Quellen als Fließtext — braucht mehr
+                # Raum als Intake/Kandidaten, aber 16000 war unnötig und hat
+                # messbar Latenz gekostet (siehe intake.py).
+                max_tokens=8192,
+                tools=[
+                    {
+                        "type": "web_search_20260209",
+                        "name": "web_search",
+                        "max_uses": settings.research_max_searches,
+                    }
+                ],
+                messages=messages,
+            )
+        except Exception:
+            logger.exception(
+                "Websuche für %s fehlgeschlagen nach %.1fs (Runde %d)",
+                variant.display_name,
+                time.monotonic() - started,
+                round_num + 1,
+            )
+            raise
+        logger.info(
+            "Websuche %s, Runde %d: stop_reason=%s | tokens in=%d out=%d",
+            variant.variant_key,
+            round_num + 1,
+            response.stop_reason,
+            response.usage.input_tokens,
+            response.usage.output_tokens,
         )
         if response.stop_reason != "pause_turn":
             break
         messages.append({"role": "assistant", "content": response.content})
+    logger.info(
+        "Websuche %s abgeschlossen nach %.1fs", variant.variant_key, time.monotonic() - started
+    )
 
     if response is None or response.stop_reason == "refusal":
         return VehicleDossier(
