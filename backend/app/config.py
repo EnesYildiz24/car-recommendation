@@ -20,8 +20,17 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-5-mini"
 
     dossier_max_age_days: int = 90
-    # Obergrenze für Websuchen pro Fahrzeugvariante (Kostenkontrolle)
-    research_max_searches: int = 6
+    # Kostenkontrolle: Haiku kann nur die einfache Websuche ohne
+    # serverseitige Ergebnisfilterung nutzen (die neuere, sparsamere Variante
+    # verlangt Opus/Sonnet-Tier) — jede Suche zieht dadurch viel Rohtext in
+    # den Kontext. Live gemessen: eine Variante mit max_uses=6 kam auf
+    # ~159.000 Input-Tokens (~0,19 $) für die Recherche-Phase allein.
+    # Obergrenze für Websuchen pro Fahrzeugvariante:
+    research_max_searches: int = 3
+    # Obergrenze, wie viele vorgefilterte Kandidaten tatsächlich recherchiert
+    # werden — ohne Deckel kostet ein Lauf mit z. B. 12 überlebenden
+    # Kandidaten das 12-fache einer einzelnen Recherche.
+    research_max_candidates: int = 6
     cors_origins: list[str] = ["http://localhost:3000"]
 
 

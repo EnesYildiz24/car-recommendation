@@ -7,8 +7,12 @@ const BODY_TYPES = [
   { key: "kompakt", label: "Kompaktklasse" },
   { key: "kombi", label: "Kombi" },
   { key: "limousine", label: "Limousine" },
-  { key: "suv", label: "SUV" },
-  { key: "van", label: "Van" },
+  { key: "suv", label: "SUV / Geländewagen" },
+  { key: "van", label: "Van / Minivan" },
+  { key: "cabrio", label: "Cabrio" },
+  { key: "coupe", label: "Coupé" },
+  { key: "sportwagen", label: "Sportwagen" },
+  { key: "pickup", label: "Pick-up" },
 ];
 
 const GEARBOXES = [
@@ -16,6 +20,9 @@ const GEARBOXES = [
   { key: "schaltung", label: "Schaltung" },
 ];
 
+// Nur Benzin/Diesel/Hybrid: Elektro und Plug-in-Hybrid sind laut Planung
+// bewusst noch außen vor (brauchen eigene Scoring-Regeln für Batterie/
+// Reichweite) — das Backend würde andere Werte ohnehin ablehnen.
 const FUELS = [
   { key: "benzin", label: "Benzin" },
   { key: "diesel", label: "Diesel" },
@@ -37,6 +44,29 @@ const RISK_LEVELS = [
   { key: "hoch", label: "hoch" },
 ];
 
+// Angelehnt an die üblichen Filterlisten von AutoScout24/Kleinanzeigen —
+// dieselbe Sprache, die auch die "Passende Inserate suchen"-Links ansteuern.
+const EQUIPMENT = [
+  "Klimaautomatik",
+  "Sitzheizung",
+  "Lenkradheizung",
+  "Tempomat",
+  "Adaptiver Tempomat",
+  "Einparkhilfe / Rückfahrkamera",
+  "Navigationssystem",
+  "Apple CarPlay / Android Auto",
+  "Bluetooth-Freisprecheinrichtung",
+  "Schiebedach / Panoramadach",
+  "Anhängerkupplung",
+  "LED-Scheinwerfer",
+  "Keyless Go",
+  "Elektrische Sitzverstellung",
+  "Ledersitze",
+  "Standheizung",
+  "Allradantrieb",
+  "Head-up-Display",
+];
+
 function toggle(list: string[], key: string): string[] {
   return list.includes(key) ? list.filter((k) => k !== key) : [...list, key];
 }
@@ -46,6 +76,29 @@ function splitList(text: string): string[] {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
+}
+
+function EquipmentChecklist({
+  selected,
+  onChange,
+}: {
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <div className="equipment-grid">
+      {EQUIPMENT.map((item) => (
+        <label key={item} className="equipment-item">
+          <input
+            type="checkbox"
+            checked={selected.includes(item)}
+            onChange={() => onChange(toggle(selected, item))}
+          />
+          {item}
+        </label>
+      ))}
+    </div>
+  );
 }
 
 export default function RequirementsForm({
@@ -65,8 +118,9 @@ export default function RequirementsForm({
   const [holdingYears, setHoldingYears] = useState("5");
   const [minYear, setMinYear] = useState("");
   const [maxMileage, setMaxMileage] = useState("");
-  const [mustHave, setMustHave] = useState("");
-  const [excluded, setExcluded] = useState("");
+  const [mustHave, setMustHave] = useState<string[]>([]);
+  const [excludedEquipment, setExcludedEquipment] = useState<string[]>([]);
+  const [otherExclusions, setOtherExclusions] = useState("");
   const [touched, setTouched] = useState(false);
 
   const budgetNum = Number(budget);
@@ -99,8 +153,8 @@ export default function RequirementsForm({
       gearbox_preferences: gearboxes,
       minimum_year: minYear ? Number(minYear) : null,
       maximum_mileage: maxMileage ? Number(maxMileage) : null,
-      must_have_features: splitList(mustHave),
-      excluded_features: splitList(excluded),
+      must_have_features: mustHave,
+      excluded_features: [...excludedEquipment, ...splitList(otherExclusions)],
       hard_constraints: [],
       priorities: Object.fromEntries(priorityOrder.map((k, i) => [k, i + 1])),
       risk_tolerance: riskTolerance,
@@ -197,7 +251,7 @@ export default function RequirementsForm({
       </div>
 
       <div className="section-label" style={{ marginTop: "1rem" }}>
-        Fahrzeuggröße
+        Fahrzeuggröße / Karosserieform
       </div>
       <div className="choice-row">
         {BODY_TYPES.map((o) => (
@@ -246,6 +300,10 @@ export default function RequirementsForm({
           </button>
         ))}
       </div>
+      <p className="hint">
+        Elektro und Plug-in-Hybrid folgen in einem späteren Schritt (eigene
+        Bewertungsregeln für Batterie und Reichweite nötig).
+      </p>
 
       <div className="section-label" style={{ marginTop: "1rem" }}>
         Prioritäten (anklicken in Reihenfolge der Wichtigkeit)
@@ -283,24 +341,24 @@ export default function RequirementsForm({
         ))}
       </div>
 
-      <div className="form-grid" style={{ marginTop: "1rem" }}>
-        <label className="form-field">
-          <span>Muss-Ausstattung (optional, mit Komma trennen)</span>
-          <input
-            placeholder="z. B. Sitzheizung, Tempomat"
-            value={mustHave}
-            onChange={(e) => setMustHave(e.target.value)}
-          />
-        </label>
-        <label className="form-field">
-          <span>Ausschlusskriterien (optional, mit Komma trennen)</span>
-          <input
-            placeholder="z. B. Cabrio"
-            value={excluded}
-            onChange={(e) => setExcluded(e.target.value)}
-          />
-        </label>
+      <div className="section-label" style={{ marginTop: "1rem" }}>
+        Muss-Ausstattung
       </div>
+      <EquipmentChecklist selected={mustHave} onChange={setMustHave} />
+
+      <div className="section-label" style={{ marginTop: "1rem" }}>
+        Unerwünschte Ausstattung
+      </div>
+      <EquipmentChecklist selected={excludedEquipment} onChange={setExcludedEquipment} />
+
+      <label className="form-field" style={{ marginTop: "0.75rem" }}>
+        <span>Weitere Ausschlusskriterien (optional, mit Komma trennen)</span>
+        <input
+          placeholder="z. B. Unfallwagen, Re-Import"
+          value={otherExclusions}
+          onChange={(e) => setOtherExclusions(e.target.value)}
+        />
+      </label>
 
       {touched && errors.length > 0 && (
         <ul className="plain neg" style={{ marginTop: "1rem" }}>

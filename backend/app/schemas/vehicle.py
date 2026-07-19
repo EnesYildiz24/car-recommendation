@@ -12,7 +12,18 @@ from app.schemas.evidence import EvidenceClaim
 # andere "automatik", und ein reiner String-Vergleich im Prefilter/Scoring
 # lehnt dann jede Variante ab, obwohl sie inhaltlich passt. Literal erzwingt
 # über die Structured-Outputs-Grammatik dieselbe Schreibweise auf beiden Seiten.
-BodyType = Literal["kleinwagen", "kompakt", "kombi", "limousine", "suv", "van"]
+BodyType = Literal[
+    "kleinwagen",
+    "kompakt",
+    "kombi",
+    "limousine",
+    "suv",
+    "van",
+    "cabrio",
+    "coupe",
+    "sportwagen",
+    "pickup",
+]
 FuelType = Literal["benzin", "diesel", "hybrid"]
 Gearbox = Literal["automatik", "schaltung"]
 

@@ -81,7 +81,21 @@ def execute_run(run_id: str) -> None:
         db.commit()
 
         _set_status(db, run, "recherche")
-        dossiers = [(cand, _get_or_research_dossier(db, cand)) for cand in kept]
+        # Kostenkontrolle: Websuche pro Variante ist der teuerste Schritt im
+        # ganzen Run (siehe research_max_candidates-Kommentar in config.py).
+        # Ergebnis bleibt trotzdem 3–5 Empfehlungen, also reicht eine
+        # begrenzte, aber großzügige Forschungs-Batch.
+        to_research = kept[: settings.research_max_candidates]
+        skipped = kept[settings.research_max_candidates :]
+        if skipped:
+            prefilter_log.extend(
+                f"{c.variant.display_name} — Recherche-Kontingent erschöpft "
+                f"(nur die ersten {settings.research_max_candidates} Kandidaten recherchiert)"
+                for c in skipped
+            )
+            run.prefilter_log = prefilter_log
+            db.commit()
+        dossiers = [(cand, _get_or_research_dossier(db, cand)) for cand in to_research]
         run.dossier_keys = [cand.variant.variant_key for cand, _ in dossiers]
         db.commit()
 

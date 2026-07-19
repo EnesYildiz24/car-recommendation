@@ -68,7 +68,8 @@ kleingeschriebenen Werte (bilde die Wortwahl des Nutzers darauf ab, z. B.
 "SUV" → "suv", "Kompaktklasse" → "kompakt", "Automatik" → "automatik"):
 - gearbox_preferences: "automatik", "schaltung"
 - fuel_preferences: "benzin", "diesel", "hybrid"
-- body_types: "kleinwagen", "kompakt", "kombi", "limousine", "suv", "van"
+- body_types: "kleinwagen", "kompakt", "kombi", "limousine", "suv", "van",
+  "cabrio", "coupe", "sportwagen", "pickup"
 - risk_tolerance: "niedrig", "mittel", "hoch"
 Andere Wörter des Nutzers für dieselbe Sache (z. B. "Vollhybrid") ordne dem
 passenden Wert aus dieser Liste zu, erfinde keine neuen Werte.
