@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from app.config import settings
 from app.llm.client import (
     FIXTURE_DIR,
+    anthropic_structured,
     get_anthropic_client,
     get_client,
     resolve_provider,
@@ -51,15 +52,17 @@ def generate_candidates(req: UserRequirements) -> list[CandidateVariant]:
 
     if provider == "anthropic":
         client = get_anthropic_client()
-        response = client.messages.parse(
+        result = anthropic_structured(
+            client,
             model=settings.anthropic_model,
             max_tokens=4096,  # ~15 Kandidaten reichen deutlich unter 16000
+            schema_model=CandidateList,
             messages=[{"role": "user", "content": prompt}],
-            output_format=CandidateList,
+            tool_name="candidate_list",
         )
-        if response.parsed_output is None:
+        if result is None:
             raise RuntimeError("Kandidatengenerierung lieferte kein gültiges Ergebnis")
-        return response.parsed_output.candidates
+        return result.candidates
 
     client = get_client()
     response = client.responses.parse(

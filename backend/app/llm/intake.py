@@ -5,13 +5,16 @@ Anforderungsprofil und liefert es strukturiert zurück. Die Bestätigung
 ("Darf ich damit die Recherche starten?") übernimmt das Frontend.
 """
 
+import logging
 from typing import Literal
 
 from pydantic import BaseModel
 
 from app.config import settings
-from app.llm.client import get_anthropic_client, get_client, resolve_provider
+from app.llm.client import anthropic_structured, get_anthropic_client, get_client, resolve_provider
 from app.schemas.requirements import UserRequirements
+
+logger = logging.getLogger(__name__)
 
 
 class ChatMessage(BaseModel):
@@ -194,24 +197,30 @@ GREETING = (
 GREETING_HINT = InputHint(kind="number", unit="€", min_value=500, max_value=200000)
 
 
+RETRY_REPLY = (
+    "Entschuldige, da ist gerade technisch etwas schiefgelaufen. "
+    "Magst du deine letzte Antwort noch einmal senden?"
+)
+
+
 def _anthropic_intake(messages: list[ChatMessage]) -> IntakeResult:
     client = get_anthropic_client()
-    response = client.messages.parse(
-        model=settings.anthropic_model,
-        # Antwort ist immer kurz (Frage + kompaktes Profil-JSON) — ein
-        # unnötig hohes max_tokens hat die Antwortzeit messbar erhöht
-        # (16000 → ~9s, 2048 → ~2s bei gleicher tatsächlicher Länge).
-        max_tokens=2048,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": m.role, "content": m.content} for m in messages],
-        output_format=IntakeResult,
-    )
-    if response.parsed_output is None:
-        return IntakeResult(
-            complete=False,
-            reply="Entschuldige, das habe ich nicht verstanden — magst du es anders formulieren?",
+    try:
+        result = anthropic_structured(
+            client,
+            model=settings.anthropic_model,
+            max_tokens=2048,
+            schema_model=IntakeResult,
+            system=SYSTEM_PROMPT,
+            messages=[{"role": m.role, "content": m.content} for m in messages],
+            tool_name="intake_result",
         )
-    return response.parsed_output
+    except Exception:
+        logger.exception("Intake-Anfrage fehlgeschlagen")
+        result = None
+    if result is None:
+        return IntakeResult(complete=False, reply=RETRY_REPLY, next_input=InputHint(kind="text"))
+    return result
 
 
 def _openai_intake(messages: list[ChatMessage]) -> IntakeResult:

@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from app.config import settings
 from app.llm.client import (
     FIXTURE_DIR,
+    anthropic_structured,
     get_anthropic_client,
     get_client,
     resolve_provider,
@@ -197,11 +198,14 @@ def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleD
             search_queries=queries,
         )
 
-    # Phase 2: strukturierte Extraktion (getrennter Call, ohne Tools —
-    # Structured Outputs und Such-Zitate vertragen sich nicht im selben Call).
-    parsed = client.messages.parse(
+    # Phase 2: strukturierte Extraktion (getrennter Call, ohne Websuche-Tool —
+    # Tool-Use-basierte Struktur-Ausgabe statt output_config.format, siehe
+    # anthropic_structured()).
+    flat = anthropic_structured(
+        client,
         model=settings.anthropic_model,
         max_tokens=8192,  # potenziell viele Claims — mehr Puffer als Intake/Kandidaten
+        schema_model=FlatExtraction,
         messages=[
             {
                 "role": "user",
@@ -212,9 +216,8 @@ def _anthropic_research(variant: VehicleVariant, queries: list[str]) -> VehicleD
                 ),
             }
         ],
-        output_format=FlatExtraction,
+        tool_name="dossier_extraction",
     )
-    flat = parsed.parsed_output
     if flat is None:
         return VehicleDossier(
             variant=variant,
