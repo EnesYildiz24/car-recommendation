@@ -18,10 +18,27 @@ def _domain(url: str) -> str:
     return netloc.removeprefix("www.")
 
 
+def _parse_date(value: str) -> date | None:
+    """Quellen und Extraktion liefern oft nur Jahr oder Jahr-Monat statt
+    eines vollen ISO-Datums (z. B. "2025-06" oder "2025") — date.fromisoformat
+    akzeptiert nur YYYY-MM-DD und würde sonst crashen."""
+    parts = value.split("-")
+    try:
+        if len(parts) == 1:
+            return date(int(parts[0]), 1, 1)
+        if len(parts) == 2:
+            return date(int(parts[0]), int(parts[1]), 1)
+        return date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
 def _recency_score(publication_date: str | None, reference_date: date, policy: ScoringPolicy) -> float:
     if not publication_date:
         return 50.0
-    published = date.fromisoformat(publication_date)
+    published = _parse_date(publication_date)
+    if published is None:
+        return 50.0
     months = (reference_date.year - published.year) * 12 + (reference_date.month - published.month)
     full = policy.recency.full_score_months
     zero = policy.recency.zero_score_months
