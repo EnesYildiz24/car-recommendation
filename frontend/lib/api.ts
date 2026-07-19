@@ -103,22 +103,47 @@ export interface ListingCheckResult {
   warnings: string[];
 }
 
+// FastAPI liefert Fehler entweder als {"detail": "text"} (die meisten
+// Endpunkte) oder als {"detail": {"reason": "...", "message"?: "..."}}
+// (die drei Auth-Gate-Stufen, siehe app/auth/dependencies.py) — reason
+// lässt den Aufrufer gezielt reagieren (z. B. auf /login umleiten), statt
+// deutschen Text zu parsen.
+export class ApiError extends Error {
+  status: number;
+  reason?: string;
+
+  constructor(status: number, message: string, reason?: string) {
+    super(message);
+    this.status = status;
+    this.reason = reason;
+  }
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  const body = await res.json().catch(() => null);
+  const detail = body?.detail;
+  if (typeof detail === "string") return new ApiError(res.status, detail);
+  if (detail && typeof detail === "object") {
+    return new ApiError(res.status, detail.message ?? `API-Fehler ${res.status}`, detail.reason);
+  }
+  return new ApiError(res.status, `API-Fehler ${res.status}`);
+}
+
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    headers: { "Content-Type": "application/json", "X-Imba-CSRF": "1" },
     body: JSON.stringify(body),
   });
-  if (!res.ok) {
-    // FastAPI liefert Fehlertexte als {"detail": "..."} — die sind für den
-    // Nutzer oft handlungsrelevant (z. B. "nur ein Link erkannt"), nicht
-    // nur ein Statuscode.
-    const detail = await res
-      .json()
-      .then((d) => (typeof d?.detail === "string" ? d.detail : null))
-      .catch(() => null);
-    throw new Error(detail ?? `API-Fehler ${res.status}`);
-  }
+  if (!res.ok) throw await toApiError(res);
+  if (res.status === 204) return undefined as T;
+  return res.json();
+}
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, { credentials: "include", cache: "no-store" });
+  if (!res.ok) throw await toApiError(res);
   return res.json();
 }
 
@@ -126,10 +151,8 @@ export function createRun(requirements: Record<string, unknown>): Promise<{ run_
   return post("/api/runs", { requirements });
 }
 
-export async function getRun(runId: string): Promise<RunStatus> {
-  const res = await fetch(`${API_BASE}/api/runs/${runId}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`API-Fehler ${res.status}`);
-  return res.json();
+export function getRun(runId: string): Promise<RunStatus> {
+  return get(`/api/runs/${runId}`);
 }
 
 export function researchVariant(runId: string, variantKey: string): Promise<RunResult> {

@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { ListingCheckResult, checkListing } from "@/lib/api";
 
@@ -85,9 +84,6 @@ export default function Inseratpruefer() {
             Fahrzeugvariante ab.
           </p>
         </div>
-        <Link href="/" className="ghost-btn">
-          Zum Imba Recommender
-        </Link>
       </div>
 
       <div className="card">
