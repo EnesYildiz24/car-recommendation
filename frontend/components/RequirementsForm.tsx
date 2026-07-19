@@ -106,20 +106,19 @@ export default function RequirementsForm({
 }: {
   onSubmit: (requirements: Record<string, unknown>) => void;
 }) {
-  const [budget, setBudget] = useState("18000");
-  const [annualKm, setAnnualKm] = useState("15000");
-  const [cityPercent, setCityPercent] = useState("60");
-  const [passengers, setPassengers] = useState("5");
+  const [budget, setBudget] = useState("");
+  const [annualKm, setAnnualKm] = useState("");
+  const [cityPercent, setCityPercent] = useState("");
+  const [passengers, setPassengers] = useState("");
   const [bodyTypes, setBodyTypes] = useState<string[]>([]);
   const [gearboxes, setGearboxes] = useState<string[]>([]);
   const [fuels, setFuels] = useState<string[]>([]);
   const [priorityOrder, setPriorityOrder] = useState<string[]>([]);
   const [riskTolerance, setRiskTolerance] = useState("mittel");
-  const [holdingYears, setHoldingYears] = useState("5");
+  const [holdingYears, setHoldingYears] = useState("");
   const [minYear, setMinYear] = useState("");
   const [maxMileage, setMaxMileage] = useState("");
   const [mustHave, setMustHave] = useState<string[]>([]);
-  const [excludedEquipment, setExcludedEquipment] = useState<string[]>([]);
   const [otherExclusions, setOtherExclusions] = useState("");
   const [touched, setTouched] = useState(false);
 
@@ -154,7 +153,7 @@ export default function RequirementsForm({
       minimum_year: minYear ? Number(minYear) : null,
       maximum_mileage: maxMileage ? Number(maxMileage) : null,
       must_have_features: mustHave,
-      excluded_features: [...excludedEquipment, ...splitList(otherExclusions)],
+      excluded_features: splitList(otherExclusions),
       hard_constraints: [],
       priorities: Object.fromEntries(priorityOrder.map((k, i) => [k, i + 1])),
       risk_tolerance: riskTolerance,
@@ -177,6 +176,7 @@ export default function RequirementsForm({
           <input
             type="number"
             min={0}
+            placeholder="z. B. 18000"
             value={budget}
             onChange={(e) => setBudget(e.target.value)}
           />
@@ -187,6 +187,7 @@ export default function RequirementsForm({
           <input
             type="number"
             min={0}
+            placeholder="z. B. 15000"
             value={annualKm}
             onChange={(e) => setAnnualKm(e.target.value)}
           />
@@ -198,12 +199,13 @@ export default function RequirementsForm({
             type="number"
             min={0}
             max={100}
+            placeholder="z. B. 60"
             value={cityPercent}
             onChange={(e) => setCityPercent(e.target.value)}
           />
           <span className="hint">
-            Autobahn/Landstraße: {Number.isFinite(cityNum) ? 100 - cityNum : "—"}%
-            (automatisch)
+            Autobahn/Landstraße: {cityPercent !== "" && Number.isFinite(cityNum) ? `${100 - cityNum}%` : "—"}
+            {" "}(automatisch)
           </span>
         </label>
 
@@ -213,6 +215,7 @@ export default function RequirementsForm({
             type="number"
             min={1}
             max={9}
+            placeholder="z. B. 5"
             value={passengers}
             onChange={(e) => setPassengers(e.target.value)}
           />
@@ -224,6 +227,7 @@ export default function RequirementsForm({
             type="number"
             min={1}
             max={30}
+            placeholder="z. B. 5"
             value={holdingYears}
             onChange={(e) => setHoldingYears(e.target.value)}
           />
@@ -346,12 +350,7 @@ export default function RequirementsForm({
       </div>
       <EquipmentChecklist selected={mustHave} onChange={setMustHave} />
 
-      <div className="section-label" style={{ marginTop: "1rem" }}>
-        Unerwünschte Ausstattung
-      </div>
-      <EquipmentChecklist selected={excludedEquipment} onChange={setExcludedEquipment} />
-
-      <label className="form-field" style={{ marginTop: "0.75rem" }}>
+      <label className="form-field" style={{ marginTop: "1rem" }}>
         <span>Weitere Ausschlusskriterien (optional, mit Komma trennen)</span>
         <input
           placeholder="z. B. Unfallwagen, Re-Import"
