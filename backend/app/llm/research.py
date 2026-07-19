@@ -117,6 +117,9 @@ EXTRACTION_RULES = """Regeln für Evidence-Claims:
   Das ist der wichtigste Unterschied zwischen "dieses Modell hat Problem X"
   und "nur die Baujahre 2013–2015 dieses Modells haben Problem X" — Nutzer
   verlassen sich darauf, um gezielt bestimmte Baujahre zu meiden.
+- severity (0-5): Schwere des Problems bei known_issue/recall/safety
+  (1=gering, 5=schwerwiegend). Bei section=strength gibt es keine
+  Problemschwere — trage dort 0 ein.
 - Ist die Häufigkeit eines Problems unbekannt, setze frequency="unknown".
   Schätze niemals Häufigkeiten oder Reparaturkosten.
 - Vergib keine Gesamtbewertungen oder Scores.
@@ -192,8 +195,9 @@ def _extract_openai(variant: VehicleVariant, queries: list[str], research_text: 
         text_format=DossierExtraction,
     )
     logger.info(
-        "OpenAI 'dossier_extraction': %.1fs | tokens in=%d out=%d",
+        "OpenAI 'dossier_extraction': %.1fs | model=%s | tokens in=%d out=%d",
         time.monotonic() - started,
+        settings.openai_model,
         response.usage.input_tokens,
         response.usage.output_tokens,
     )

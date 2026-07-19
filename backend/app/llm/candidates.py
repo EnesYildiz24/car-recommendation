@@ -31,6 +31,16 @@ class CandidateList(BaseModel):
 PROMPT = """Du bist ein Experte für den deutschen Gebrauchtwagenmarkt.
 Erzeuge etwa 15 konkrete Fahrzeugvarianten, die zum Anforderungsprofil passen.
 
+Budget: {budget_max} € — das ist eine HARTE Grenze, keine grobe Orientierung.
+Jede Variante, deren typischer Gebrauchtpreis (typical_price_min) darüber
+liegt, wird danach automatisch aussortiert und war ein verschwendeter
+Vorschlag. Denk aktiv über preislich realistische Optionen nach, statt
+naheliegende Modelle vorzuschlagen, die nur zur Karosserieform passen,
+aber strukturell zu teuer sind: ältere Baujahre, einfachere
+Ausstattungslinien, weniger gefragte Marken statt Premium-Marken. Bei
+knappem Budget lieber mehrere Varianten derselben günstigen Preisklasse
+als eine "Wunschmarke", die ohnehin nie in Frage kommt.
+
 Regeln:
 - Jede Variante eindeutig: Generation, Motorname (falls bekannt Motorcode),
   Getriebeart und Bauzeitraum. Nicht "VW Golf", sondern z. B.
@@ -38,7 +48,8 @@ Regeln:
 - fuel_type: benzin | diesel | hybrid; gearbox: automatik | schaltung;
   body_type: kleinwagen | kompakt | kombi | limousine | suv | van |
   cabrio | coupe | sportwagen | pickup.
-- Gib typische aktuelle Gebrauchtpreise in Deutschland als Spanne an.
+- Gib typische aktuelle Gebrauchtpreise in Deutschland als Spanne an —
+  realistisch, nicht optimistisch.
 - identification_confidence: wie sicher die Variante eindeutig bestimmt ist.
 - Vergib KEINE Zuverlässigkeits- oder Qualitätsbewertungen.
 - Nur Benziner, Diesel und Vollhybride (keine E-Autos, keine Plug-in-Hybride).
@@ -53,7 +64,7 @@ def generate_candidates(req: UserRequirements) -> list[CandidateVariant]:
         with open(FIXTURE_DIR / "candidates.json", encoding="utf-8") as f:
             return CandidateList.model_validate({"candidates": json.load(f)}).candidates
 
-    prompt = PROMPT.format(requirements=req.model_dump_json(indent=2))
+    prompt = PROMPT.format(budget_max=req.budget_max, requirements=req.model_dump_json(indent=2))
 
     if provider == "anthropic":
         client = get_anthropic_client()
@@ -77,8 +88,9 @@ def generate_candidates(req: UserRequirements) -> list[CandidateVariant]:
         text_format=CandidateList,
     )
     logger.info(
-        "OpenAI 'candidate_list': %.1fs | tokens in=%d out=%d",
+        "OpenAI 'candidate_list': %.1fs | model=%s | tokens in=%d out=%d",
         time.monotonic() - started,
+        settings.openai_model,
         response.usage.input_tokens,
         response.usage.output_tokens,
     )

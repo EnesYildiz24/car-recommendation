@@ -22,7 +22,9 @@ class EvidenceClaim(BaseModel):
     category: str
     affected_variants: list[str] = []
     production_period: str | None = None
-    severity: int = Field(ge=1, le=5)
+    # 0 = nicht anwendbar (z. B. bei section=strength, wo es keine
+    # Problemschwere gibt); 1-5 = Schwere bei known_issue/recall/safety.
+    severity: int = Field(ge=0, le=5)
     frequency: Frequency = "unknown"
     repair_cost_min: int | None = None
     repair_cost_max: int | None = None

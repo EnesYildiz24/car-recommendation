@@ -103,9 +103,10 @@ def anthropic_structured(
         (b for b in response.content if b.type == "tool_use" and b.name == tool_name), None
     )
     logger.info(
-        "Anthropic '%s': %.1fs | stop_reason=%s | tokens in=%d out=%d | tool_use=%s",
+        "Anthropic '%s': %.1fs | model=%s | stop_reason=%s | tokens in=%d out=%d | tool_use=%s",
         tool_name,
         duration,
+        model,
         response.stop_reason,
         response.usage.input_tokens,
         response.usage.output_tokens,
