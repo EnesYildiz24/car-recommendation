@@ -1,25 +1,5 @@
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-export interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-}
-
-export interface InputHint {
-  kind: "text" | "number" | "single_choice" | "multi_choice";
-  unit: string | null;
-  options: string[];
-  min_value: number | null;
-  max_value: number | null;
-}
-
-export interface IntakeResult {
-  complete: boolean;
-  reply: string;
-  requirements: Record<string, unknown> | null;
-  next_input: InputHint;
-}
-
 export interface VehicleVariant {
   make: string;
   model: string;
@@ -100,10 +80,6 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   });
   if (!res.ok) throw new Error(`API-Fehler ${res.status}`);
   return res.json();
-}
-
-export function intake(messages: ChatMessage[]): Promise<IntakeResult> {
-  return post("/api/intake", { messages });
 }
 
 export function createRun(requirements: Record<string, unknown>): Promise<{ run_id: string }> {

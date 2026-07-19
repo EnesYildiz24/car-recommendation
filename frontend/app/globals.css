@@ -84,34 +84,28 @@ h1 {
   margin-bottom: 1rem;
 }
 
-/* Chat */
-.chat-log {
+/* Formular */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.9rem;
+}
+
+.form-field {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  margin-bottom: 1rem;
+  gap: 0.3rem;
+  font-size: 0.85rem;
+  color: var(--text);
 }
 
-.msg {
-  max-width: 85%;
-  padding: 0.6rem 0.9rem;
-  border-radius: 12px;
-  white-space: pre-wrap;
-}
-
-.msg.user {
-  align-self: flex-end;
-  background: var(--accent-soft);
-}
-
-.msg.assistant {
-  align-self: flex-start;
-  background: var(--info-soft);
-}
-
-.chat-input {
-  display: flex;
-  gap: 0.5rem;
+.form-field input {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.95rem;
 }
 
 .choice-row {
@@ -131,16 +125,6 @@ h1 {
   background: var(--accent-soft);
   color: var(--accent);
   border-color: var(--accent);
-}
-
-.chat-input input {
-  flex: 1;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 1rem;
 }
 
 button {
@@ -170,7 +154,6 @@ button:disabled {
   vertical-align: -2px;
 }
 
-.choice-btn .spinner,
 .spinner.muted {
   border-color: var(--border);
   border-top-color: var(--accent);
@@ -178,40 +161,6 @@ button:disabled {
 
 @keyframes spin {
   to { transform: rotate(360deg); }
-}
-
-.typing-dots {
-  display: inline-flex;
-  gap: 4px;
-  padding: 0.15rem 0.2rem;
-}
-
-.typing-dots span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--muted);
-  animation: bounce 1.2s infinite ease-in-out;
-}
-
-.typing-dots span:nth-child(2) { animation-delay: 0.15s; }
-.typing-dots span:nth-child(3) { animation-delay: 0.3s; }
-
-@keyframes bounce {
-  0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
-  30% { transform: translateY(-4px); opacity: 1; }
-}
-
-.msg.typing {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
-.choice-btn.pending {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 /* Fortschritt */
