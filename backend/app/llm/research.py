@@ -15,6 +15,7 @@ einen einzigen, günstigen Extraktions-Call.
 
 import json
 import logging
+import time
 from typing import Literal
 
 from pydantic import BaseModel
@@ -182,12 +183,19 @@ def _extract_anthropic(variant: VehicleVariant, queries: list[str], research_tex
 
 def _extract_openai(variant: VehicleVariant, queries: list[str], research_text: str) -> VehicleDossier:
     client = get_client()
+    started = time.monotonic()
     response = client.responses.parse(
         model=settings.openai_model,
         input=PARSE_PROMPT.format(
             variant=variant.display_name, rules=EXTRACTION_RULES, research=research_text
         ),
         text_format=DossierExtraction,
+    )
+    logger.info(
+        "OpenAI 'dossier_extraction': %.1fs | tokens in=%d out=%d",
+        time.monotonic() - started,
+        response.usage.input_tokens,
+        response.usage.output_tokens,
     )
     extraction = response.output_parsed
     return VehicleDossier(variant=variant, search_queries=queries, **extraction.model_dump())

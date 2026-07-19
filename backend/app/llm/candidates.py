@@ -5,6 +5,8 @@ Marktpreise für die Vorfilterung — aber noch keine Zuverlässigkeitsscores.
 """
 
 import json
+import logging
+import time
 
 from pydantic import BaseModel
 
@@ -18,6 +20,8 @@ from app.llm.client import (
 )
 from app.schemas.requirements import UserRequirements
 from app.schemas.vehicle import CandidateVariant
+
+logger = logging.getLogger(__name__)
 
 
 class CandidateList(BaseModel):
@@ -66,9 +70,16 @@ def generate_candidates(req: UserRequirements) -> list[CandidateVariant]:
         return result.candidates
 
     client = get_client()
+    started = time.monotonic()
     response = client.responses.parse(
         model=settings.openai_model,
         input=prompt,
         text_format=CandidateList,
+    )
+    logger.info(
+        "OpenAI 'candidate_list': %.1fs | tokens in=%d out=%d",
+        time.monotonic() - started,
+        response.usage.input_tokens,
+        response.usage.output_tokens,
     )
     return response.output_parsed.candidates
