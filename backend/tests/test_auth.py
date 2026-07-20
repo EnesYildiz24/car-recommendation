@@ -5,7 +5,16 @@ from app.main import app
 
 
 def _register(client: TestClient, email: str, password: str = "testpassword123") -> dict:
-    response = client.post("/api/auth/register", json={"email": email, "password": password})
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": email,
+            "username": email.split("@")[0],
+            "first_name": "Test",
+            "last_name": "User",
+            "password": password,
+        },
+    )
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -38,7 +47,32 @@ def test_register_verify_login_me_flow():
 def test_duplicate_registration_rejected():
     with TestClient(app) as client:
         _register(client, "dupe@example.com")
-        response = client.post("/api/auth/register", json={"email": "dupe@example.com", "password": "testpassword123"})
+        response = client.post(
+            "/api/auth/register",
+            json={
+                "email": "dupe@example.com",
+                "username": "someoneelse",
+                "first_name": "Test",
+                "last_name": "User",
+                "password": "testpassword123",
+            },
+        )
+        assert response.status_code == 409
+
+
+def test_duplicate_username_rejected():
+    with TestClient(app) as client:
+        _register(client, "first@example.com")
+        response = client.post(
+            "/api/auth/register",
+            json={
+                "email": "second@example.com",
+                "username": "first",
+                "first_name": "Test",
+                "last_name": "User",
+                "password": "testpassword123",
+            },
+        )
         assert response.status_code == 409
 
 

@@ -7,6 +7,9 @@ import { register } from "@/lib/auth";
 
 export default function RegisterPage() {
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -17,7 +20,7 @@ export default function RegisterPage() {
     setLoading(true);
     setError("");
     try {
-      await register(email, password);
+      await register(email, username, firstName, lastName, password);
       setDone(true);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Registrierung fehlgeschlagen.");
@@ -63,6 +66,29 @@ export default function RegisterPage() {
           <span>E-Mail</span>
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
+        <label className="form-field" style={{ marginTop: "0.75rem" }}>
+          <span>Benutzername</span>
+          <input
+            type="text"
+            required
+            minLength={3}
+            maxLength={30}
+            pattern="[a-zA-Z0-9_.-]+"
+            title="Nur Buchstaben, Zahlen, Punkt, Unterstrich und Bindestrich"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+        </label>
+        <div style={{ display: "flex", gap: "0.75rem", marginTop: "0.75rem" }}>
+          <label className="form-field" style={{ flex: 1 }}>
+            <span>Vorname</span>
+            <input type="text" required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+          </label>
+          <label className="form-field" style={{ flex: 1 }}>
+            <span>Nachname</span>
+            <input type="text" required value={lastName} onChange={(e) => setLastName(e.target.value)} />
+          </label>
+        </div>
         <label className="form-field" style={{ marginTop: "0.75rem" }}>
           <span>Passwort (mindestens 10 Zeichen)</span>
           <input

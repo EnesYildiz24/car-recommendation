@@ -54,12 +54,12 @@ main {
 }
 
 .topnav-inner {
-  max-width: 880px;
+  max-width: 1600px;
   margin: 0 auto;
-  padding: 0.7rem 1rem;
+  padding: 0.8rem 2.5rem;
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 3rem;
 }
 
 .topnav-brand {
@@ -71,7 +71,7 @@ main {
 
 .topnav-links {
   display: flex;
-  gap: 1.1rem;
+  gap: 1.75rem;
   flex: 1;
   flex-wrap: wrap;
 }
@@ -98,6 +98,20 @@ main {
   align-items: center;
   gap: 0.6rem;
   white-space: nowrap;
+}
+
+.topnav-icon-link {
+  font-size: 1.05rem;
+  line-height: 1;
+  opacity: 0.55;
+  filter: grayscale(1);
+  transition: opacity 0.15s, filter 0.15s;
+}
+
+.topnav-icon-link:hover,
+.topnav-icon-link.active {
+  opacity: 1;
+  filter: none;
 }
 
 .topnav-avatar {

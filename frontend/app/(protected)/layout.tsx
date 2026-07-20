@@ -32,9 +32,6 @@ function AuthHeader() {
           <Link href="/inseratpruefer" className={pathname === "/inseratpruefer" ? "active" : ""}>
             Inseratprüfer
           </Link>
-          <Link href="/saved" className={pathname === "/saved" ? "active" : ""}>
-            Gespeichert
-          </Link>
           {user?.is_admin && (
             <Link href="/admin/users" className={pathname === "/admin/users" ? "active" : ""}>
               Admin
@@ -42,6 +39,14 @@ function AuthHeader() {
           )}
         </nav>
         <div className="topnav-user">
+          <Link
+            href="/saved"
+            className={`topnav-icon-link ${pathname === "/saved" ? "active" : ""}`}
+            title="Gespeicherte Sitzungen"
+            aria-label="Gespeicherte Sitzungen"
+          >
+            ⭐
+          </Link>
           <span className="topnav-avatar">{initial}</span>
           <span className="topnav-email">{user?.email}</span>
           <button className="ghost-btn" onClick={handleLogout}>

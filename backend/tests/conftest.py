@@ -82,7 +82,16 @@ def _make_auth_client() -> TestClient:
     password = "testpassword123"
     client = TestClient(app)
     client.__enter__()
-    client.post("/api/auth/register", json={"email": email, "password": password})
+    client.post(
+        "/api/auth/register",
+        json={
+            "email": email,
+            "username": email.split("@")[0],
+            "first_name": "Test",
+            "last_name": "User",
+            "password": password,
+        },
+    )
     with SessionLocal() as db:
         user = db.query(User).filter_by(email=email).one()
         user.is_email_verified = True

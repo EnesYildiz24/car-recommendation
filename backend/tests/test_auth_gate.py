@@ -26,7 +26,16 @@ def test_gate_progression_through_all_three_stages():
         # Stufe 0: nicht eingeloggt.
         assert client.post("/api/runs", json=REQ_BODY).status_code == 401
 
-        client.post("/api/auth/register", json={"email": "gate@example.com", "password": "testpassword123"})
+        client.post(
+            "/api/auth/register",
+            json={
+                "email": "gate@example.com",
+                "username": "gate",
+                "first_name": "Test",
+                "last_name": "User",
+                "password": "testpassword123",
+            },
+        )
         client.post("/api/auth/login", json={"email": "gate@example.com", "password": "testpassword123"})
         client.headers["X-Imba-CSRF"] = "1"
 
@@ -55,7 +64,16 @@ def test_gate_progression_through_all_three_stages():
 
 def test_gate_without_csrf_header_rejected():
     with TestClient(app) as client:
-        client.post("/api/auth/register", json={"email": "nocsrf@example.com", "password": "testpassword123"})
+        client.post(
+            "/api/auth/register",
+            json={
+                "email": "nocsrf@example.com",
+                "username": "nocsrf",
+                "first_name": "Test",
+                "last_name": "User",
+                "password": "testpassword123",
+            },
+        )
         with SessionLocal() as db:
             user = db.query(User).filter_by(email="nocsrf@example.com").one()
             user.is_email_verified = True

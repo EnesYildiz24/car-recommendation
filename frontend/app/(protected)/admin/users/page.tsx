@@ -67,6 +67,7 @@ export default function AdminUsersPage() {
         <table className="confirm-table">
           <thead>
             <tr>
+              <td>Name</td>
               <td>E-Mail</td>
               <td>Verifiziert</td>
               <td>Freigeschaltet</td>
@@ -78,6 +79,11 @@ export default function AdminUsersPage() {
           <tbody>
             {users?.map((u) => (
               <tr key={u.id}>
+                <td>
+                  {u.first_name} {u.last_name}
+                  <br />
+                  <span className="hint">@{u.username}</span>
+                </td>
                 <td>{u.email}</td>
                 <td>{u.is_email_verified ? "✓" : "—"}</td>
                 <td>{u.is_approved ? "✓" : "—"}</td>

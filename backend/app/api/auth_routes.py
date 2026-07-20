@@ -63,12 +63,18 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     register_limiter.check(client_ip(request))
 
     email = payload.email.lower()
+    username = payload.username.lower()
     if db.query(User).filter_by(email=email).one_or_none() is not None:
         raise HTTPException(status_code=409, detail="Diese E-Mail-Adresse ist bereits registriert.")
+    if db.query(User).filter_by(username=username).one_or_none() is not None:
+        raise HTTPException(status_code=409, detail="Dieser Benutzername ist bereits vergeben.")
 
     is_admin = email in settings.admin_emails
     user = User(
         email=email,
+        username=username,
+        first_name=payload.first_name.strip(),
+        last_name=payload.last_name.strip(),
         password_hash=hash_password(payload.password),
         is_admin=is_admin,
         # Admin-Bootstrap: die in ADMIN_EMAILS gelistete Adresse ist sofort

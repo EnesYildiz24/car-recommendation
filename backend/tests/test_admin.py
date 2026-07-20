@@ -12,7 +12,16 @@ def _unique_email(prefix: str) -> str:
 
 
 def _register(client: TestClient, email: str, password: str = "testpassword123") -> dict:
-    response = client.post("/api/auth/register", json={"email": email, "password": password})
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "email": email,
+            "username": email.split("@")[0],
+            "first_name": "Test",
+            "last_name": "User",
+            "password": password,
+        },
+    )
     assert response.status_code == 201, response.text
     return response.json()
 

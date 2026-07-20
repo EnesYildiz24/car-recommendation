@@ -5,6 +5,9 @@ import { ApiError } from "./api";
 export interface UserPublic {
   id: string;
   email: string;
+  username: string;
+  first_name: string;
+  last_name: string;
   is_email_verified: boolean;
   is_approved: boolean;
   is_admin: boolean;
@@ -41,8 +44,20 @@ async function authGet<T>(path: string): Promise<T> {
   return res.json();
 }
 
-export function register(email: string, password: string): Promise<{ message: string }> {
-  return authPost("/api/auth/register", { email, password });
+export function register(
+  email: string,
+  username: string,
+  firstName: string,
+  lastName: string,
+  password: string
+): Promise<{ message: string }> {
+  return authPost("/api/auth/register", {
+    email,
+    username,
+    first_name: firstName,
+    last_name: lastName,
+    password,
+  });
 }
 
 export function login(email: string, password: string): Promise<UserPublic> {
