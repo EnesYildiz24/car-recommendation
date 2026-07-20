@@ -6,7 +6,7 @@ from typing import TypeVar
 
 from anthropic import Anthropic
 from openai import OpenAI
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from app.config import settings
 
@@ -120,4 +120,20 @@ def anthropic_structured(
             duration,
         )
         return None
-    return schema_model.model_validate(tool_block.input)
+    try:
+        return schema_model.model_validate(tool_block.input)
+    except ValidationError:
+        # Kommt in der Praxis vor, wenn das Modell auf widersprüchlichen/
+        # manipulativen Eingabetext mit Platzhaltern statt gültigen
+        # Enum-Werten reagiert (z. B. "<UNKNOWN>" für ein Literal-Feld,
+        # live beobachtet bei einem Prompt-Injection-Versuch) — dieselbe
+        # "kein verwertbares Ergebnis"-Behandlung wie ein fehlender
+        # Tool-Use-Block, statt eines rohen 500ers.
+        logger.warning(
+            "Anthropic '%s' lieferte Tool-Use-Input, der nicht gegen das Schema validiert "
+            "(%.1fs) — behandelt wie kein Ergebnis.",
+            tool_name,
+            duration,
+            exc_info=True,
+        )
+        return None

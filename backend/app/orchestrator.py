@@ -27,6 +27,7 @@ from app.llm.research import research_variant
 from app.models_db import CandidateCache, DossierCache, Run
 from app.prefilter import prefilter
 from app.schemas.listing import ListingCheckResult, ListingFacts
+from app.security import detect_injection_markers
 from app.schemas.requirements import UserRequirements
 from app.schemas.results import RunResult, SourceRef
 from app.schemas.vehicle import CandidateVariant, VehicleDossier, VehicleVariant
@@ -208,6 +209,9 @@ def check_listing(listing_text: str) -> ListingCheckResult:
     db = SessionLocal()
     try:
         policy = load_policy()
+        injection_markers = detect_injection_markers(listing_text)
+        if injection_markers:
+            logger.warning("Möglicher Prompt-Injection-Versuch im Inseratstext: %s", injection_markers)
         numbers = extract_listing_numbers(listing_text)
         variant_id = identify_variant(listing_text)
         facts = ListingFacts(
@@ -227,6 +231,12 @@ def check_listing(listing_text: str) -> ListingCheckResult:
         recalls = relevant_claims(dossier.recalls, year)
 
         warnings: list[str] = []
+        if injection_markers:
+            warnings.append(
+                "Der eingefügte Text enthält Formulierungen, die wie eine Anweisung an die "
+                "KI aussehen (z. B. \"ignoriere alle Anweisungen\") — Ergebnisse mit besonderer "
+                "Vorsicht lesen."
+            )
         if facts.variant.identification_confidence < policy.hard_gates.min_identification_confidence:
             warnings.append(
                 "Das Fahrzeug aus dem Inserat konnte nicht sicher identifiziert werden "
