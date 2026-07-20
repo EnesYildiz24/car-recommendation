@@ -189,6 +189,16 @@ function splitList(text: string): string[] {
     .filter(Boolean);
 }
 
+// Für "Anforderungen anpassen": vorbefüllt aus den Requirements des
+// vorherigen Runs, statt eines leeren Formulars.
+function numStr(v: unknown): string {
+  return v === null || v === undefined ? "" : String(v);
+}
+
+function strArr(v: unknown): string[] {
+  return Array.isArray(v) ? v.map(String) : [];
+}
+
 function EquipmentChecklist({
   selected,
   onChange,
@@ -222,27 +232,38 @@ function EquipmentChecklist({
 }
 
 export default function RequirementsForm({
+  initial,
   onSubmit,
 }: {
+  initial?: Record<string, unknown>;
   onSubmit: (requirements: Record<string, unknown>) => void;
 }) {
-  const [budget, setBudget] = useState("");
-  const [annualKm, setAnnualKm] = useState("");
-  const [cityPercent, setCityPercent] = useState("");
-  const [passengersMin, setPassengersMin] = useState("");
-  const [passengersMax, setPassengersMax] = useState("");
-  const [bodyTypes, setBodyTypes] = useState<string[]>([]);
-  const [brands, setBrands] = useState<string[]>([]);
-  const [otherBrands, setOtherBrands] = useState("");
-  const [gearboxes, setGearboxes] = useState<string[]>([]);
-  const [fuels, setFuels] = useState<string[]>([]);
-  const [priorityOrder, setPriorityOrder] = useState<string[]>([]);
-  const [riskTolerance, setRiskTolerance] = useState("mittel");
-  const [holdingYears, setHoldingYears] = useState("");
-  const [minYear, setMinYear] = useState("");
-  const [maxMileage, setMaxMileage] = useState("");
-  const [mustHave, setMustHave] = useState<string[]>([]);
-  const [otherExclusions, setOtherExclusions] = useState("");
+  const initialBrands = strArr(initial?.preferred_brands);
+  const initialPriorities = (initial?.priorities as Record<string, number> | undefined) ?? {};
+
+  const [budget, setBudget] = useState(numStr(initial?.budget_max));
+  const [annualKm, setAnnualKm] = useState(numStr(initial?.annual_km));
+  const [cityPercent, setCityPercent] = useState(numStr(initial?.usage_city_percent));
+  const [passengersMin, setPassengersMin] = useState(numStr(initial?.passengers_min));
+  const [passengersMax, setPassengersMax] = useState(numStr(initial?.passengers_max));
+  const [bodyTypes, setBodyTypes] = useState<string[]>(strArr(initial?.body_types));
+  const [brands, setBrands] = useState<string[]>(initialBrands.filter((b) => BRANDS.includes(b)));
+  const [otherBrands, setOtherBrands] = useState(
+    initialBrands.filter((b) => !BRANDS.includes(b)).join(", ")
+  );
+  const [gearboxes, setGearboxes] = useState<string[]>(strArr(initial?.gearbox_preferences));
+  const [fuels, setFuels] = useState<string[]>(strArr(initial?.fuel_preferences));
+  const [priorityOrder, setPriorityOrder] = useState<string[]>(
+    Object.entries(initialPriorities)
+      .sort((a, b) => a[1] - b[1])
+      .map(([k]) => k)
+  );
+  const [riskTolerance, setRiskTolerance] = useState(numStr(initial?.risk_tolerance) || "mittel");
+  const [holdingYears, setHoldingYears] = useState(numStr(initial?.planned_holding_years));
+  const [minYear, setMinYear] = useState(numStr(initial?.minimum_year));
+  const [maxMileage, setMaxMileage] = useState(numStr(initial?.maximum_mileage));
+  const [mustHave, setMustHave] = useState<string[]>(strArr(initial?.must_have_features));
+  const [otherExclusions, setOtherExclusions] = useState(strArr(initial?.excluded_features).join(", "));
   const [touched, setTouched] = useState(false);
 
   const budgetNum = Number(budget);

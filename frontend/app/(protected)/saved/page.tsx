@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ApiError, SavedRunView, listSavedRuns, unsaveRun } from "@/lib/api";
+import { ApiError, SavedRunView, listSavedRuns, saveRun, unsaveRun } from "@/lib/api";
 
 export default function SavedRunsPage() {
   const [runs, setRuns] = useState<SavedRunView[] | null>(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState("");
 
   async function load() {
     try {
@@ -28,6 +30,30 @@ export default function SavedRunsPage() {
       await load();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Entfernen fehlgeschlagen.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  function startEdit(r: SavedRunView) {
+    setEditingId(r.id);
+    setEditValue(r.label ?? "");
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+    setEditValue("");
+  }
+
+  async function handleRename(runId: string) {
+    setBusyId(runId);
+    try {
+      await saveRun(runId, editValue.trim());
+      setEditingId(null);
+      setEditValue("");
+      await load();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Titel ändern fehlgeschlagen.");
     } finally {
       setBusyId(null);
     }
@@ -56,9 +82,22 @@ export default function SavedRunsPage() {
       {runs?.map((r) => (
         <div className="card" key={r.id}>
           <div className="result-head">
-            <div>
-              <h3>{r.label || r.requirements_summary}</h3>
-              {r.label && <span className="hint">{r.requirements_summary}</span>}
+            <div style={{ flex: 1 }}>
+              {editingId === r.id ? (
+                <div className="form-field">
+                  <input
+                    autoFocus
+                    placeholder="Titel (leer lassen für Standardtitel)"
+                    value={editValue}
+                    onChange={(e) => setEditValue(e.target.value)}
+                  />
+                </div>
+              ) : (
+                <>
+                  <h3>{r.label || r.requirements_summary}</h3>
+                  {r.label && <span className="hint">{r.requirements_summary}</span>}
+                </>
+              )}
             </div>
           </div>
           <p className="hint" style={{ marginTop: "0.5rem" }}>
@@ -71,16 +110,32 @@ export default function SavedRunsPage() {
             {new Date(r.saved_at).toLocaleDateString("de-DE")}
           </p>
           <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem" }}>
-            <Link href={`/?run=${r.run_id}`}>
-              <button>Öffnen</button>
-            </Link>
-            <button
-              className="ghost-btn"
-              disabled={busyId === r.run_id}
-              onClick={() => handleRemove(r.run_id)}
-            >
-              Entfernen
-            </button>
+            {editingId === r.id ? (
+              <>
+                <button disabled={busyId === r.run_id} onClick={() => handleRename(r.run_id)}>
+                  Speichern
+                </button>
+                <button className="ghost-btn" disabled={busyId === r.run_id} onClick={cancelEdit}>
+                  Abbrechen
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href={`/?run=${r.run_id}`}>
+                  <button>Öffnen</button>
+                </Link>
+                <button className="ghost-btn" disabled={busyId === r.run_id} onClick={() => startEdit(r)}>
+                  Ändern
+                </button>
+                <button
+                  className="ghost-btn"
+                  disabled={busyId === r.run_id}
+                  onClick={() => handleRemove(r.run_id)}
+                >
+                  Entfernen
+                </button>
+              </>
+            )}
           </div>
         </div>
       ))}

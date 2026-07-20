@@ -16,6 +16,7 @@ type Phase = "form" | "confirm" | "loading" | "browse" | "error";
 interface PersistedState {
   phase: Phase;
   requirements: Record<string, unknown> | null;
+  baselineRequirements: Record<string, unknown> | null;
   runId: string | null;
   runStatus: string;
   result: RunResult | null;
@@ -65,6 +66,41 @@ function useSlowHint(active: boolean, delayMs = 6000): boolean {
   return slow;
 }
 
+// Deckt sich mit den harten Ausschlusskriterien in Backend (prefilter.py +
+// scoring/engine.py apply_hard_gates) — alles andere (Kraftstoff, Muss-
+// Ausstattung, Prioritäten, Risikotoleranz ...) ist weich und läuft bei
+// "Anforderungen anpassen" ohne Extra-Bestätigung durch.
+const HARD_CONSTRAINT_KEYS = [
+  "budget_max",
+  "passengers_min",
+  "passengers_max",
+  "gearbox_preferences",
+  "minimum_year",
+  "body_types",
+  "preferred_brands",
+] as const;
+
+function valuesEqual(a: unknown, b: unknown): boolean {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    const as = (Array.isArray(a) ? a : []).map(String).sort();
+    const bs = (Array.isArray(b) ? b : []).map(String).sort();
+    return as.length === bs.length && as.every((v, i) => v === bs[i]);
+  }
+  return (a ?? null) === (b ?? null);
+}
+
+function hardConstraintChanges(
+  baseline: Record<string, unknown> | null,
+  next: Record<string, unknown>
+): { key: string; from: unknown; to: unknown }[] {
+  if (!baseline) return [];
+  return HARD_CONSTRAINT_KEYS.filter((key) => !valuesEqual(baseline[key], next[key])).map((key) => ({
+    key,
+    from: baseline[key],
+    to: next[key],
+  }));
+}
+
 const REQUIREMENT_LABELS: Record<string, string> = {
   budget_max: "Maximales Budget (€)",
   annual_km: "Fahrleistung (km/Jahr)",
@@ -88,6 +124,8 @@ function HomeInner() {
   const searchParams = useSearchParams();
   const [phase, setPhase] = useState<Phase>("form");
   const [requirements, setRequirements] = useState<Record<string, unknown> | null>(null);
+  const [baselineRequirements, setBaselineRequirements] = useState<Record<string, unknown> | null>(null);
+  const [hardChangeConfirmed, setHardChangeConfirmed] = useState(false);
   const [runId, setRunId] = useState<string | null>(null);
   const [runStatus, setRunStatus] = useState<string>("");
   const [result, setResult] = useState<RunResult | null>(null);
@@ -159,6 +197,8 @@ function HomeInner() {
     clearPersisted();
     setPhase("form");
     setRequirements(null);
+    setBaselineRequirements(null);
+    setHardChangeConfirmed(false);
     setRunId(null);
     setRunStatus("");
     setResult(null);
@@ -167,6 +207,17 @@ function HomeInner() {
     setResearchingKey(null);
     setResearchError("");
     setLoaded(true);
+  }
+
+  // Anders als "Neu starten": das Formular wird mit den bisherigen Angaben
+  // vorbefüllt statt geleert. baselineRequirements merkt sich den Stand vor
+  // der Anpassung, damit die Bestätigungsseite harte Kriterienänderungen
+  // erkennen und extra bestätigen lassen kann (weiche Änderungen laufen
+  // ohne Extra-Schritt durch).
+  function adjustRequirements() {
+    setBaselineRequirements(requirements);
+    setHardChangeConfirmed(false);
+    setPhase("form");
   }
 
   // Beim Laden: entweder eine über ?run= verlinkte gespeicherte Sitzung
@@ -210,11 +261,15 @@ function HomeInner() {
     if (saved && saved.phase !== "form") {
       setPhase(saved.phase);
       setRequirements(saved.requirements);
+      setBaselineRequirements(saved.baselineRequirements ?? null);
       setRunId(saved.runId);
       setRunStatus(saved.runStatus);
       setResult(saved.result);
       setError(saved.error);
       setIsSaved(saved.isSaved ?? false);
+      // Bewusst nicht wiederhergestellt: eine bereits angehakte Bestätigung
+      // für harte Kriterienänderungen. Nach einem Reload muss die Warnung
+      // erneut bestätigt werden, sonst ließe sich das Gate per Reload umgehen.
       if (saved.phase === "loading" && saved.runId) {
         pollRun(saved.runId);
       }
@@ -226,11 +281,12 @@ function HomeInner() {
   // initialen Laden, sonst würde der leere Startzustand alles überschreiben.
   useEffect(() => {
     if (!loaded) return;
-    savePersisted({ phase, requirements, runId, runStatus, result, error, isSaved });
-  }, [loaded, phase, requirements, runId, runStatus, result, error, isSaved]);
+    savePersisted({ phase, requirements, baselineRequirements, runId, runStatus, result, error, isSaved });
+  }, [loaded, phase, requirements, baselineRequirements, runId, runStatus, result, error, isSaved]);
 
   function handleFormSubmit(req: Record<string, unknown>) {
     setRequirements(req);
+    setHardChangeConfirmed(false);
     setPhase("confirm");
   }
 
@@ -254,6 +310,9 @@ function HomeInner() {
     return String(value);
   }
 
+  const hardChanges =
+    phase === "confirm" && requirements ? hardConstraintChanges(baselineRequirements, requirements) : [];
+
   return (
     <main>
       <div className="page-header">
@@ -264,20 +323,53 @@ function HomeInner() {
             Motor- und Baujahrempfehlungen mit Quellen, Risiken und Evidence Score.
           </p>
         </div>
-        {phase !== "form" && (
-          <button className="ghost-btn" onClick={resetAll}>
-            Neu starten
-          </button>
-        )}
+        <div style={{ display: "flex", gap: "0.5rem" }}>
+          {(phase === "browse" || phase === "error") && requirements && (
+            <button className="ghost-btn" onClick={adjustRequirements}>
+              Anforderungen anpassen
+            </button>
+          )}
+          {phase !== "form" && (
+            <button className="ghost-btn" onClick={resetAll}>
+              Neu starten
+            </button>
+          )}
+        </div>
       </div>
 
       {error && <p className="card error">{error}</p>}
 
-      {phase === "form" && <RequirementsForm onSubmit={handleFormSubmit} />}
+      {phase === "form" && <RequirementsForm initial={requirements ?? undefined} onSubmit={handleFormSubmit} />}
 
       {phase === "confirm" && requirements && (
         <div className="card">
           <h3>Anforderungsprofil bestätigen</h3>
+
+          {hardChanges.length > 0 && (
+            <div className="hard-change-warning">
+              <strong>⚠️ Harte Kriterien geändert</strong>
+              <p className="hint" style={{ marginTop: "0.3rem" }}>
+                Diese Kriterien führen zum Ausschluss von Kandidaten, keine bloße Präferenz.
+              </p>
+              <ul className="plain" style={{ marginTop: "0.5rem" }}>
+                {hardChanges.map((c) => (
+                  <li key={c.key}>
+                    {REQUIREMENT_LABELS[c.key] ?? c.key}: {renderRequirementValue(c.from)} →{" "}
+                    {renderRequirementValue(c.to)}
+                  </li>
+                ))}
+              </ul>
+              <label style={{ display: "flex", gap: "0.5rem", alignItems: "center", marginTop: "0.75rem" }}>
+                <input
+                  type="checkbox"
+                  checked={hardChangeConfirmed}
+                  onChange={(e) => setHardChangeConfirmed(e.target.checked)}
+                />
+                Ich möchte diese harten Kriterien wirklich ändern
+              </label>
+            </div>
+          )}
+
           <table className="confirm-table">
             <tbody>
               {Object.entries(REQUIREMENT_LABELS).map(([key, label]) => (
@@ -299,7 +391,9 @@ function HomeInner() {
               </tr>
             </tbody>
           </table>
-          <button onClick={startRun}>Recherche starten</button>
+          <button onClick={startRun} disabled={hardChanges.length > 0 && !hardChangeConfirmed}>
+            Recherche starten
+          </button>
         </div>
       )}
 

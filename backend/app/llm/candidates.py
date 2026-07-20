@@ -31,15 +31,25 @@ class CandidateList(BaseModel):
 PROMPT = """Du bist ein Experte für den deutschen Gebrauchtwagenmarkt.
 Erzeuge etwa 15 konkrete Fahrzeugvarianten, die zum Anforderungsprofil passen.
 
-Budget: {budget_max} € — das ist eine HARTE Grenze, keine grobe Orientierung.
-Jede Variante, deren typischer Gebrauchtpreis (typical_price_min) darüber
-liegt, wird danach automatisch aussortiert und war ein verschwendeter
-Vorschlag. Denk aktiv über preislich realistische Optionen nach, statt
-naheliegende Modelle vorzuschlagen, die nur zur Karosserieform passen,
-aber strukturell zu teuer sind: ältere Baujahre, einfachere
-Ausstattungslinien, weniger gefragte Marken statt Premium-Marken. Bei
-knappem Budget lieber mehrere Varianten derselben günstigen Preisklasse
-als eine "Wunschmarke", die ohnehin nie in Frage kommt.
+Budget: {budget_max} € — das ist eine HARTE Obergrenze, keine grobe
+Orientierung. Jede Variante, deren typischer Gebrauchtpreis
+(typical_price_min) darüber liegt, wird danach automatisch aussortiert und
+war ein verschwendeter Vorschlag. Denk aktiv über preislich realistische
+Optionen nach, statt naheliegende Modelle vorzuschlagen, die nur zur
+Karosserieform passen, aber strukturell zu teuer sind: ältere Baujahre,
+einfachere Ausstattungslinien, weniger gefragte Marken statt
+Premium-Marken. Bei knappem Budget lieber mehrere Varianten derselben
+günstigen Preisklasse als eine "Wunschmarke", die ohnehin nie in Frage
+kommt.
+
+Das Budget ist aber eine Obergrenze, kein Zielwert zum Unterbieten: Der
+Nutzer hat es nicht umsonst angegeben. Verteile die Vorschläge über die
+gesamte nutzbare Preisspanne bis zum Budget statt nur im untersten
+Preissegment zu vorschlagen — auch neuere Baujahre, gehobenere
+Ausstattung oder stärkere Motorisierungen, die realistisch noch
+innerhalb des Budgets liegen. Eine Häufung sehr günstiger Optionen ist
+nur angemessen, wenn Budget im Verhältnis zu Karosserieform/Marke
+tatsächlich knapp ist — nicht als Standardstrategie.
 
 Regeln:
 - Jede Variante eindeutig: Generation, Motorname (falls bekannt Motorcode),
@@ -74,6 +84,17 @@ def generate_candidates(req: UserRequirements) -> list[CandidateVariant]:
             f"\n\nMarkenwahl: Erzeuge NUR Varianten der folgenden Marken: {brands}. "
             "Schreibe das Feld make exakt in dieser Schreibweise. Andere Marken "
             "werden danach automatisch aussortiert und sind verschwendete Vorschläge."
+        )
+    if req.fuel_preferences:
+        fuels = ", ".join(req.fuel_preferences)
+        prompt += (
+            f"\n\nKraftstoffwahl: Erzeuge überwiegend Varianten mit Kraftstoff {fuels}. "
+            "Weiche nicht mangels Werksmodell still auf Benzin/Diesel aus. Bei Autogas "
+            "(LPG) und Erdgas (CNG) gilt: Die allermeisten Autogas-/Erdgasfahrzeuge in "
+            "Deutschland sind nachgerüstete bzw. werkseitig bivalente Modelle auf Basis "
+            "gängiger Saugmotoren (z. B. Opel, VW, Fiat, Renault, Toyota, Hyundai), keine "
+            "seltenen Exoten — schlage genau solche verbreiteten Modelle vor und setze "
+            "fuel_type entsprechend auf autogas bzw. erdgas."
         )
 
     if provider == "anthropic":

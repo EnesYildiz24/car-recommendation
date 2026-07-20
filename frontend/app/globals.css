@@ -513,6 +513,14 @@ summary {
   color: var(--muted);
 }
 
+.hard-change-warning {
+  border: 1px solid var(--warn);
+  background: var(--warn-soft);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1rem;
+}
+
 .confirm-table {
   width: 100%;
   border-collapse: collapse;
