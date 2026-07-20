@@ -17,7 +17,7 @@ function AuthHeader() {
     router.push("/login");
   }
 
-  const initial = user?.email?.[0]?.toUpperCase() ?? "?";
+  const initial = user?.username?.[0]?.toUpperCase() ?? "?";
 
   return (
     <header className="topnav">
@@ -48,7 +48,7 @@ function AuthHeader() {
             ⭐
           </Link>
           <span className="topnav-avatar">{initial}</span>
-          <span className="topnav-email">{user?.email}</span>
+          <span className="topnav-username">@{user?.username}</span>
           <button className="ghost-btn" onClick={handleLogout}>
             Logout
           </button>

@@ -128,13 +128,13 @@ main {
   flex-shrink: 0;
 }
 
-.topnav-email {
+.topnav-username {
   font-size: 0.82rem;
   color: var(--muted);
 }
 
 @media (max-width: 640px) {
-  .topnav-email {
+  .topnav-username {
     display: none;
   }
 }
