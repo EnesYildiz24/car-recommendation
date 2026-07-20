@@ -21,6 +21,7 @@ class UserRequirements(BaseModel):
     usage_highway_percent: int = Field(ge=0, le=100)
     passengers: int = Field(ge=1, le=9)
     body_types: list[BodyType] = []
+    preferred_brands: list[str] = []
     fuel_preferences: list[FuelType] = []
     gearbox_preferences: list[Gearbox] = []
     minimum_year: int | None = None

@@ -72,6 +72,7 @@ const REQUIREMENT_LABELS: Record<string, string> = {
   usage_highway_percent: "Autobahnanteil (%)",
   passengers: "Personen",
   body_types: "Karosserieformen",
+  preferred_brands: "Automarken",
   fuel_preferences: "Kraftstoff",
   gearbox_preferences: "Getriebe",
   minimum_year: "Mindestbaujahr",

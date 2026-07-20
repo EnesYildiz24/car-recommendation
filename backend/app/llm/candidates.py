@@ -66,6 +66,13 @@ def generate_candidates(req: UserRequirements) -> list[CandidateVariant]:
             return CandidateList.model_validate({"candidates": json.load(f)}).candidates
 
     prompt = PROMPT.format(budget_max=req.budget_max, requirements=req.model_dump_json(indent=2))
+    if req.preferred_brands:
+        brands = ", ".join(req.preferred_brands)
+        prompt += (
+            f"\n\nMarkenwahl: Erzeuge NUR Varianten der folgenden Marken: {brands}. "
+            "Schreibe das Feld make exakt in dieser Schreibweise. Andere Marken "
+            "werden danach automatisch aussortiert und sind verschwendete Vorschläge."
+        )
 
     if provider == "anthropic":
         client = get_anthropic_client()

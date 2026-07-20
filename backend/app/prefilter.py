@@ -15,12 +15,15 @@ def prefilter(
     kept: list[CandidateVariant] = []
     log: list[str] = []
     seen_keys: set[str] = set()
+    preferred_brands_lower = {b.strip().lower() for b in req.preferred_brands if b.strip()}
 
     for cand in candidates:
         v = cand.variant
         reason = None
         if v.variant_key in seen_keys:
             reason = "Doppelte oder nahezu identische Variante"
+        elif preferred_brands_lower and v.make.strip().lower() not in preferred_brands_lower:
+            reason = f"Marke nicht in Auswahl ({v.make})"
         elif req.body_types and v.body_type not in req.body_types:
             reason = f"Fahrzeugklasse ungeeignet ({v.body_type})"
         elif req.gearbox_preferences and v.gearbox not in req.gearbox_preferences:

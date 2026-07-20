@@ -30,3 +30,21 @@ def test_prefilter_removes_duplicates(requirements, policy):
     keys = [c.variant.variant_key for c in kept]
     assert len(keys) == len(set(keys))
     assert any("Doppelte" in entry for entry in log)
+
+
+def test_prefilter_removes_brands_outside_preference(requirements, policy):
+    candidates = load_fixture_candidates()
+    requirements.preferred_brands = ["VW", "toyota"]  # Groß-/Kleinschreibung egal
+
+    kept, log = prefilter(requirements, candidates, policy)
+
+    kept_makes = {c.variant.make for c in kept}
+    assert kept_makes <= {"VW", "Toyota"}
+    assert any("Marke nicht in Auswahl" in entry for entry in log)
+
+
+def test_prefilter_without_preferred_brands_keeps_all_makes(requirements, policy):
+    candidates = load_fixture_candidates()
+    assert requirements.preferred_brands == []
+    kept, _ = prefilter(requirements, candidates, policy)
+    assert {c.variant.make for c in kept} == {"Toyota", "Mazda", "VW", "Hyundai", "Honda", "Kia"}

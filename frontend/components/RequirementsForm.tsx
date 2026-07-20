@@ -15,6 +15,43 @@ const BODY_TYPES = [
   { key: "pickup", label: "Pick-up" },
 ];
 
+// Gängige Marken am deutschen Gebrauchtwagenmarkt — kein fester Wertebereich
+// wie bei Karosserie/Getriebe/Kraftstoff, deshalb zusätzlich ein Freitextfeld
+// für Marken, die hier fehlen.
+const BRANDS = [
+  "Volkswagen",
+  "Audi",
+  "BMW",
+  "Mercedes-Benz",
+  "Opel",
+  "Ford",
+  "Škoda",
+  "SEAT",
+  "Renault",
+  "Peugeot",
+  "Citroën",
+  "Fiat",
+  "Toyota",
+  "Hyundai",
+  "Kia",
+  "Mazda",
+  "Nissan",
+  "Honda",
+  "Volvo",
+  "MINI",
+  "Suzuki",
+  "Dacia",
+  "smart",
+  "Porsche",
+  "Land Rover",
+  "Jeep",
+  "Alfa Romeo",
+  "Jaguar",
+  "Subaru",
+  "Mitsubishi",
+  "Lexus",
+];
+
 const GEARBOXES = [
   { key: "automatik", label: "Automatik" },
   { key: "schaltung", label: "Schaltung" },
@@ -193,6 +230,8 @@ export default function RequirementsForm({
   const [cityPercent, setCityPercent] = useState("");
   const [passengers, setPassengers] = useState("");
   const [bodyTypes, setBodyTypes] = useState<string[]>([]);
+  const [brands, setBrands] = useState<string[]>([]);
+  const [otherBrands, setOtherBrands] = useState("");
   const [gearboxes, setGearboxes] = useState<string[]>([]);
   const [fuels, setFuels] = useState<string[]>([]);
   const [priorityOrder, setPriorityOrder] = useState<string[]>([]);
@@ -230,6 +269,7 @@ export default function RequirementsForm({
       usage_highway_percent: 100 - cityNum,
       passengers: passengersNum,
       body_types: bodyTypes,
+      preferred_brands: [...brands, ...splitList(otherBrands)],
       fuel_preferences: fuels,
       gearbox_preferences: gearboxes,
       minimum_year: minYear ? Number(minYear) : null,
@@ -352,6 +392,32 @@ export default function RequirementsForm({
           </button>
         ))}
       </div>
+
+      <div className="section-label" style={{ marginTop: "1rem" }}>
+        Automarken (optional)
+      </div>
+      <div className="choice-row">
+        {BRANDS.map((b) => (
+          <button
+            key={b}
+            type="button"
+            className={`choice-btn ${brands.includes(b) ? "selected" : ""}`}
+            onClick={() => setBrands(toggle(brands, b))}
+          >
+            {brands.includes(b) ? "✓ " : ""}
+            {b}
+          </button>
+        ))}
+      </div>
+      <label className="form-field" style={{ marginTop: "0.5rem" }}>
+        <span>Weitere Marken (optional, mit Komma trennen)</span>
+        <input
+          placeholder="z. B. Alpina, Lancia"
+          value={otherBrands}
+          onChange={(e) => setOtherBrands(e.target.value)}
+        />
+      </label>
+      <p className="hint">Nichts ausgewählt = keine Markenpräferenz, alle Marken kommen infrage.</p>
 
       <div className="section-label" style={{ marginTop: "1rem" }}>
         Getriebe
