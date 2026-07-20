@@ -16,7 +16,7 @@ REQ_BODY = {
         "annual_km": 15000,
         "usage_city_percent": 50,
         "usage_highway_percent": 50,
-        "passengers": 4,
+        "passengers_min": 4,
     }
 }
 

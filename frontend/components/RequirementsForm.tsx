@@ -54,6 +54,7 @@ const BRANDS = [
 
 const GEARBOXES = [
   { key: "automatik", label: "Automatik" },
+  { key: "halbautomatik", label: "Halbautomatik" },
   { key: "schaltung", label: "Schaltung" },
 ];
 
@@ -228,7 +229,8 @@ export default function RequirementsForm({
   const [budget, setBudget] = useState("");
   const [annualKm, setAnnualKm] = useState("");
   const [cityPercent, setCityPercent] = useState("");
-  const [passengers, setPassengers] = useState("");
+  const [passengersMin, setPassengersMin] = useState("");
+  const [passengersMax, setPassengersMax] = useState("");
   const [bodyTypes, setBodyTypes] = useState<string[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
   const [otherBrands, setOtherBrands] = useState("");
@@ -246,7 +248,8 @@ export default function RequirementsForm({
   const budgetNum = Number(budget);
   const annualKmNum = Number(annualKm);
   const cityNum = Number(cityPercent);
-  const passengersNum = Number(passengers);
+  const passengersMinNum = Number(passengersMin);
+  const passengersMaxNum = Number(passengersMax);
   const holdingYearsNum = Number(holdingYears) || 5;
 
   const errors: string[] = [];
@@ -254,8 +257,12 @@ export default function RequirementsForm({
   if (!annualKm || annualKmNum < 0) errors.push("Fahrleistung darf nicht negativ sein.");
   if (cityPercent === "" || cityNum < 0 || cityNum > 100)
     errors.push("Stadtanteil muss zwischen 0 und 100 % liegen.");
-  if (!passengers || passengersNum < 1 || passengersNum > 9)
-    errors.push("Personenanzahl muss zwischen 1 und 9 liegen.");
+  if (!passengersMin || passengersMinNum < 1 || passengersMinNum > 9)
+    errors.push("Personenanzahl (mindestens) muss zwischen 1 und 9 liegen.");
+  if (passengersMax !== "" && (passengersMaxNum < 1 || passengersMaxNum > 9))
+    errors.push("Personenanzahl (maximal) muss zwischen 1 und 9 liegen.");
+  if (passengersMax !== "" && passengersMin !== "" && passengersMaxNum < passengersMinNum)
+    errors.push("Personenanzahl (maximal) darf nicht kleiner als das Minimum sein.");
 
   const valid = errors.length === 0;
 
@@ -267,7 +274,8 @@ export default function RequirementsForm({
       annual_km: annualKmNum,
       usage_city_percent: cityNum,
       usage_highway_percent: 100 - cityNum,
-      passengers: passengersNum,
+      passengers_min: passengersMinNum,
+      passengers_max: passengersMax ? passengersMaxNum : null,
       body_types: bodyTypes,
       preferred_brands: [...brands, ...splitList(otherBrands)],
       fuel_preferences: fuels,
@@ -332,15 +340,28 @@ export default function RequirementsForm({
         </label>
 
         <label className="form-field">
-          <span>Personen (inkl. dir) *</span>
+          <span>Personen (inkl. dir), mindestens *</span>
+          <input
+            type="number"
+            min={1}
+            max={9}
+            placeholder="z. B. 4"
+            value={passengersMin}
+            onChange={(e) => setPassengersMin(e.target.value)}
+          />
+        </label>
+
+        <label className="form-field">
+          <span>Personen, maximal (optional)</span>
           <input
             type="number"
             min={1}
             max={9}
             placeholder="z. B. 5"
-            value={passengers}
-            onChange={(e) => setPassengers(e.target.value)}
+            value={passengersMax}
+            onChange={(e) => setPassengersMax(e.target.value)}
           />
+          <span className="hint">Leer lassen = auch mehr Sitzplätze sind in Ordnung.</span>
         </label>
 
         <label className="form-field">

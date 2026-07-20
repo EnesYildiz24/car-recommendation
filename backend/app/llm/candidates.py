@@ -45,7 +45,9 @@ Regeln:
 - Jede Variante eindeutig: Generation, Motorname (falls bekannt Motorcode),
   Getriebeart und Bauzeitraum. Nicht "VW Golf", sondern z. B.
   "VW Golf VII, 1.4 TSI 92 kW, DSG DQ200, 2014–2017".
-- fuel_type: benzin | diesel | hybrid | autogas | erdgas; gearbox: automatik | schaltung;
+- fuel_type: benzin | diesel | hybrid | autogas | erdgas;
+  gearbox: automatik | halbautomatik | schaltung (halbautomatik = automatisiertes
+  Schaltgetriebe / sequenziell, z. B. SMG, Selespeed — nicht dasselbe wie Wandlerautomatik/DSG);
   body_type: kleinwagen | kompakt | kombi | limousine | suv | van |
   cabrio | coupe | sportwagen | pickup.
 - Gib typische aktuelle Gebrauchtpreise in Deutschland als Spanne an —

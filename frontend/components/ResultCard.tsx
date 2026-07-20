@@ -82,11 +82,17 @@ const SUBSCORE_LABELS: Record<string, string> = {
   fahrspass: "Fahrspaß",
 };
 
+const GEARBOX_LABELS: Record<string, string> = {
+  automatik: "Automatik",
+  halbautomatik: "Halbautomatik",
+  schaltung: "Schaltung",
+};
+
 export function variantTitle(c: ScoredCandidate): string {
   const v = c.variant;
   const end = v.production_end ?? "heute";
   return `${v.make} ${v.model} ${v.generation} · ${v.engine_name} · ${
-    v.gearbox === "automatik" ? "Automatik" : "Schaltung"
+    GEARBOX_LABELS[v.gearbox] ?? v.gearbox
   } · ${v.production_start}–${end}`;
 }
 

@@ -43,8 +43,10 @@ def apply_hard_gates(
 
     if v.identification_confidence < gates.min_identification_confidence:
         reasons.append("Fahrzeugvariante nicht ausreichend sicher identifiziert")
-    if cand.seats is not None and cand.seats < req.passengers:
-        reasons.append(f"Zu wenige Sitzplätze ({cand.seats} statt {req.passengers})")
+    if cand.seats is not None and cand.seats < req.passengers_min:
+        reasons.append(f"Zu wenige Sitzplätze ({cand.seats} statt {req.passengers_min})")
+    if req.passengers_max is not None and cand.seats is not None and cand.seats > req.passengers_max:
+        reasons.append(f"Mehr Sitzplätze als gewünscht ({cand.seats} statt max. {req.passengers_max})")
     if req.gearbox_preferences and v.gearbox not in req.gearbox_preferences:
         reasons.append(f"Getriebe ({v.gearbox_label}) entspricht nicht der Vorgabe")
     if req.minimum_year and v.production_end and v.production_end < req.minimum_year:
@@ -170,9 +172,9 @@ def _fit_score(req: UserRequirements, cand: CandidateVariant) -> tuple[float, st
 
     if cand.seats is None:
         seats = 70.0
-    elif cand.seats >= req.passengers:
+    elif cand.seats >= req.passengers_min:
         seats = 100.0
-        sentences.append(f"Bietet Platz für {req.passengers} Personen.")
+        sentences.append(f"Bietet Platz für {cand.seats} Personen.")
     else:
         seats = 0.0
 

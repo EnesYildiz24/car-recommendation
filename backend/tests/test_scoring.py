@@ -65,6 +65,21 @@ def test_gearbox_hard_constraint(requirements, policy):
     assert any("Getriebe" in r for r in reasons)
 
 
+def test_passengers_max_hard_constraint(requirements, policy):
+    requirements.passengers_min = 1
+    requirements.passengers_max = 5
+    dossier = make_dossier()
+    reasons = apply_hard_gates(requirements, make_candidate(dossier.variant, seats=7), dossier, policy)
+    assert any("Mehr Sitzplätze als gewünscht" in r for r in reasons)
+
+
+def test_passengers_max_none_allows_more_seats(requirements, policy):
+    assert requirements.passengers_max is None
+    dossier = make_dossier()
+    reasons = apply_hard_gates(requirements, make_candidate(dossier.variant, seats=7), dossier, policy)
+    assert not any("Mehr Sitzplätze" in r for r in reasons)
+
+
 def test_low_identification_confidence_excludes(requirements, policy):
     variant = make_variant(identification_confidence=40)
     dossier = make_dossier(variant=variant)

@@ -28,8 +28,10 @@ def prefilter(
             reason = f"Fahrzeugklasse ungeeignet ({v.body_type})"
         elif req.gearbox_preferences and v.gearbox not in req.gearbox_preferences:
             reason = f"Falsches Getriebe ({v.gearbox_label})"
-        elif cand.seats is not None and cand.seats < req.passengers:
+        elif cand.seats is not None and cand.seats < req.passengers_min:
             reason = f"Zu wenige Sitzplätze ({cand.seats})"
+        elif req.passengers_max is not None and cand.seats is not None and cand.seats > req.passengers_max:
+            reason = f"Mehr Sitzplätze als gewünscht ({cand.seats} statt max. {req.passengers_max})"
         elif req.minimum_year and v.production_end and v.production_end < req.minimum_year:
             reason = f"Baujahre außerhalb der Vorgabe (bis {v.production_end})"
         elif (

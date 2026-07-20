@@ -28,7 +28,10 @@ BodyType = Literal[
 # E-Autos (Elektromotor, eigene Policy nötig) und am deutschen Gebraucht-
 # markt verschwindend selten, gleicher Grund wie der E-Auto-Ausschluss.
 FuelType = Literal["benzin", "diesel", "hybrid", "autogas", "erdgas"]
-Gearbox = Literal["automatik", "schaltung"]
+# Halbautomatik: automatisiertes Schaltgetriebe / sequenzielles Getriebe
+# (z. B. SMG, Selespeed) — eigene Kategorie auf AutoScout24/mobile.de,
+# technisch und im Fahrgefühl klar von Wandlerautomatik/DSG unterschieden.
+Gearbox = Literal["automatik", "halbautomatik", "schaltung"]
 
 
 class VehicleVariant(BaseModel):
@@ -64,7 +67,7 @@ class VehicleVariant(BaseModel):
 
     @property
     def gearbox_label(self) -> str:
-        return "Automatik" if self.gearbox == "automatik" else "Schaltung"
+        return {"automatik": "Automatik", "halbautomatik": "Halbautomatik", "schaltung": "Schaltung"}[self.gearbox]
 
 
 class CandidateVariant(BaseModel):

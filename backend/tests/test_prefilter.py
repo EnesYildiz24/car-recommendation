@@ -48,3 +48,14 @@ def test_prefilter_without_preferred_brands_keeps_all_makes(requirements, policy
     assert requirements.preferred_brands == []
     kept, _ = prefilter(requirements, candidates, policy)
     assert {c.variant.make for c in kept} == {"Toyota", "Mazda", "VW", "Hyundai", "Honda", "Kia"}
+
+
+def test_prefilter_removes_more_seats_than_passengers_max(requirements, policy):
+    candidates = load_fixture_candidates()  # alle Fixture-Kandidaten haben 5 Sitze
+    requirements.passengers_min = 1
+    requirements.passengers_max = 4
+
+    kept, log = prefilter(requirements, candidates, policy)
+
+    assert kept == []
+    assert any("Mehr Sitzplätze als gewünscht" in entry for entry in log)
