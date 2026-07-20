@@ -32,6 +32,9 @@ function AuthHeader() {
           <Link href="/inseratpruefer" className={pathname === "/inseratpruefer" ? "active" : ""}>
             Inseratprüfer
           </Link>
+          <Link href="/saved" className={pathname === "/saved" ? "active" : ""}>
+            Gespeichert
+          </Link>
           {user?.is_admin && (
             <Link href="/admin/users" className={pathname === "/admin/users" ? "active" : ""}>
               Admin

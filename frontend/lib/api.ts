@@ -76,6 +76,18 @@ export interface RunStatus {
   status: string;
   error: string | null;
   result: RunResult | null;
+  is_saved: boolean;
+}
+
+export interface SavedRunView {
+  id: string;
+  run_id: string;
+  label: string | null;
+  saved_at: string;
+  run_status: string;
+  run_created_at: string;
+  requirements_summary: string;
+  recommendations_count: number;
 }
 
 export interface ListingFacts {
@@ -147,6 +159,17 @@ async function get<T>(path: string): Promise<T> {
   return res.json();
 }
 
+async function del<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    method: "DELETE",
+    credentials: "include",
+    headers: { "X-Imba-CSRF": "1" },
+  });
+  if (!res.ok) throw await toApiError(res);
+  if (res.status === 204) return undefined as T;
+  return res.json();
+}
+
 export function createRun(requirements: Record<string, unknown>): Promise<{ run_id: string }> {
   return post("/api/runs", { requirements });
 }
@@ -161,4 +184,16 @@ export function researchVariant(runId: string, variantKey: string): Promise<RunR
 
 export function checkListing(listingText: string): Promise<ListingCheckResult> {
   return post("/api/listing-check", { listing_text: listingText });
+}
+
+export function saveRun(runId: string, label?: string): Promise<{ is_saved: boolean }> {
+  return post(`/api/runs/${runId}/save`, { label: label ?? null });
+}
+
+export function unsaveRun(runId: string): Promise<{ is_saved: boolean }> {
+  return del(`/api/runs/${runId}/save`);
+}
+
+export function listSavedRuns(): Promise<SavedRunView[]> {
+  return get("/api/saved-runs");
 }

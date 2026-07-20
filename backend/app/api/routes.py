@@ -7,10 +7,11 @@ from sqlalchemy.orm import Session
 from app.auth.csrf import require_csrf_header
 from app.auth.dependencies import require_approved_user
 from app.db import get_db
-from app.models_db import Run
+from app.models_db import Run, SavedRun, User
 from app.orchestrator import check_listing, execute_candidates_stage, research_and_rescore_variant
 from app.schemas.listing import ListingCheckResult
 from app.schemas.requirements import UserRequirements
+from app.schemas.saved_runs import SaveRunRequest, SavedRunView
 
 # /health bleibt bewusst öffentlich (reiner Liveness-Check, keine Daten) —
 # eigener Router ohne Auth-Gate, damit es nicht versehentlich mitgesperrt wird.
@@ -65,10 +66,13 @@ def create_run(
 
 
 @router.get("/runs/{run_id}")
-def get_run(run_id: str, db: Session = Depends(get_db)) -> dict:
+def get_run(
+    run_id: str, user: User = Depends(require_approved_user), db: Session = Depends(get_db)
+) -> dict:
     run = db.get(Run, run_id)
     if run is None:
         raise HTTPException(status_code=404, detail="Run nicht gefunden")
+    is_saved = db.query(SavedRun).filter_by(user_id=user.id, run_id=run_id).one_or_none() is not None
     return {
         "run_id": run.id,
         "status": run.status,
@@ -77,6 +81,7 @@ def get_run(run_id: str, db: Session = Depends(get_db)) -> dict:
         "prefilter_log": run.prefilter_log,
         "result": run.result,
         "created_at": run.created_at.isoformat(),
+        "is_saved": is_saved,
     }
 
 
@@ -115,3 +120,76 @@ def listing_check_endpoint(payload: ListingCheckRequest) -> ListingCheckResult:
             ),
         )
     return check_listing(text)
+
+
+def _requirements_summary(requirements: dict) -> str:
+    """Kurzbeschreibung für die Liste gespeicherter Sitzungen — rein
+    deterministisch aus den gespeicherten Requirements, keine KI nötig."""
+    parts = []
+    budget = requirements.get("budget_max")
+    if budget:
+        parts.append(f"{budget:,} €".replace(",", "."))
+    if requirements.get("body_types"):
+        parts.append(", ".join(requirements["body_types"]))
+    if requirements.get("gearbox_preferences"):
+        parts.append(", ".join(requirements["gearbox_preferences"]))
+    return " · ".join(parts) or "Anforderungsprofil"
+
+
+def _saved_run_view(saved: SavedRun, run: Run) -> SavedRunView:
+    result = run.result or {}
+    return SavedRunView(
+        id=saved.id,
+        run_id=run.id,
+        label=saved.label,
+        saved_at=saved.created_at,
+        run_status=run.status,
+        run_created_at=run.created_at,
+        requirements_summary=_requirements_summary(run.requirements or {}),
+        recommendations_count=len(result.get("recommendations", [])),
+    )
+
+
+@router.post("/runs/{run_id}/save", dependencies=[Depends(require_csrf_header)])
+def save_run(
+    run_id: str,
+    payload: SaveRunRequest,
+    user: User = Depends(require_approved_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Stern-Button: merkt sich einen Run für den eingeloggten Nutzer.
+    Erneutes Speichern desselben Runs ändert nur das Label, statt einen
+    zweiten Eintrag anzulegen (UniqueConstraint auf user_id+run_id)."""
+    run = db.get(Run, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Run nicht gefunden")
+    existing = db.query(SavedRun).filter_by(user_id=user.id, run_id=run_id).one_or_none()
+    if existing is None:
+        db.add(SavedRun(user_id=user.id, run_id=run_id, label=payload.label))
+    elif payload.label is not None:
+        existing.label = payload.label
+    db.commit()
+    return {"is_saved": True}
+
+
+@router.delete("/runs/{run_id}/save", dependencies=[Depends(require_csrf_header)])
+def unsave_run(
+    run_id: str, user: User = Depends(require_approved_user), db: Session = Depends(get_db)
+) -> dict:
+    db.query(SavedRun).filter_by(user_id=user.id, run_id=run_id).delete()
+    db.commit()
+    return {"is_saved": False}
+
+
+@router.get("/saved-runs")
+def list_saved_runs(
+    user: User = Depends(require_approved_user), db: Session = Depends(get_db)
+) -> list[SavedRunView]:
+    saved = db.query(SavedRun).filter_by(user_id=user.id).order_by(SavedRun.created_at.desc()).all()
+    views = []
+    for s in saved:
+        run = db.get(Run, s.run_id)
+        if run is None:
+            continue  # verwaist — Run wurde anderweitig entfernt
+        views.append(_saved_run_view(s, run))
+    return views

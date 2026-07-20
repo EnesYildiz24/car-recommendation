@@ -72,22 +72,39 @@ def _reset_rate_limiters():
         limiter.reset()
 
 
-@pytest.fixture
-def auth_client():
+def _make_auth_client() -> TestClient:
     """Eingeloggter, verifizierter, freigeschalteter Nutzer mit CSRF-Header
     — für Tests, die einfach nur an gesperrte Endpunkte rankommen müssen,
     ohne den Registrierungs-/Freischalt-Flow selbst zu testen (dafür gibt
-    es test_auth.py/test_admin.py). Eigene, per Test eindeutige E-Mail,
+    es test_auth.py/test_admin.py). Eigene, per Aufruf eindeutige E-Mail,
     da die Test-SQLite-DB über die ganze Session hinweg geteilt wird."""
     email = f"user-{uuid.uuid4().hex[:12]}@example.com"
     password = "testpassword123"
-    with TestClient(app) as client:
-        client.post("/api/auth/register", json={"email": email, "password": password})
-        with SessionLocal() as db:
-            user = db.query(User).filter_by(email=email).one()
-            user.is_email_verified = True
-            user.is_approved = True
-            db.commit()
-        client.post("/api/auth/login", json={"email": email, "password": password})
-        client.headers["X-Imba-CSRF"] = "1"
-        yield client
+    client = TestClient(app)
+    client.__enter__()
+    client.post("/api/auth/register", json={"email": email, "password": password})
+    with SessionLocal() as db:
+        user = db.query(User).filter_by(email=email).one()
+        user.is_email_verified = True
+        user.is_approved = True
+        db.commit()
+    client.post("/api/auth/login", json={"email": email, "password": password})
+    client.headers["X-Imba-CSRF"] = "1"
+    return client
+
+
+@pytest.fixture
+def auth_client():
+    client = _make_auth_client()
+    yield client
+    client.__exit__(None, None, None)
+
+
+@pytest.fixture
+def second_auth_client():
+    """Ein zweiter, unabhängiger eingeloggter Nutzer — für Tests, die
+    Isolation zwischen Nutzern prüfen (z. B. gespeicherte Runs sind nur
+    für den Ersteller sichtbar)."""
+    client = _make_auth_client()
+    yield client
+    client.__exit__(None, None, None)

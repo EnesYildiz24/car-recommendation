@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -90,6 +90,26 @@ class UserSession(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SavedRun(Base):
+    """Verknüpft einen Run mit dem Nutzer, der ihn markiert hat ("Stern"-
+    Button) — bewusst eine eigene Tabelle statt einer user_id-Spalte auf
+    Run selbst: Run existiert schon lange vor dem Auth-System, eine neue
+    Spalte auf einer bestehenden Tabelle bräuchte eine echte Migration
+    (Base.metadata.create_all() kann nur fehlende Tabellen anlegen, keine
+    ALTER TABLEs). Eine neue, rein additive Tabelle kommt ohne Migration
+    aus und bildet dieselbe Beziehung ab."""
+
+    __tablename__ = "saved_runs"
+    __table_args__ = (UniqueConstraint("user_id", "run_id", name="uq_saved_runs_user_run"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    run_id: Mapped[str] = mapped_column(String(36), ForeignKey("runs.id", ondelete="CASCADE"), index=True)
+    # Optionaler Titel, den der Nutzer beim Speichern vergeben kann.
+    label: Mapped[str | None] = mapped_column(String(200), default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class EmailToken(Base):

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import RequirementsForm from "@/components/RequirementsForm";
 import ResultCard from "@/components/ResultCard";
-import { RunResult, createRun, getRun, researchVariant } from "@/lib/api";
+import { RunResult, createRun, getRun, researchVariant, saveRun, unsaveRun } from "@/lib/api";
 
 const STORAGE_KEY = "modellberater-state-v3";
 // Nach 7 Tagen ohne Aktivität gilt eine gespeicherte Sitzung als veraltet
@@ -19,6 +20,7 @@ interface PersistedState {
   runStatus: string;
   result: RunResult | null;
   error: string;
+  isSaved: boolean;
   lastActivity: number;
 }
 
@@ -80,13 +82,16 @@ const REQUIREMENT_LABELS: Record<string, string> = {
   planned_holding_years: "Geplante Haltedauer (Jahre)",
 };
 
-export default function Home() {
+function HomeInner() {
+  const searchParams = useSearchParams();
   const [phase, setPhase] = useState<Phase>("form");
   const [requirements, setRequirements] = useState<Record<string, unknown> | null>(null);
   const [runId, setRunId] = useState<string | null>(null);
   const [runStatus, setRunStatus] = useState<string>("");
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState<string>("");
+  const [isSaved, setIsSaved] = useState(false);
+  const [savingToggle, setSavingToggle] = useState(false);
   const [researchingKey, setResearchingKey] = useState<string | null>(null);
   const [researchError, setResearchError] = useState<string>("");
   const [loaded, setLoaded] = useState(false);
@@ -101,6 +106,7 @@ export default function Home() {
         if (run.status === "kandidaten_bereit" && run.result) {
           clearInterval(poll);
           setResult(run.result);
+          setIsSaved(run.is_saved);
           setPhase("browse");
         } else if (run.status === "fehler") {
           clearInterval(poll);
@@ -113,6 +119,24 @@ export default function Home() {
         setPhase("error");
       }
     }, 1500);
+  }
+
+  async function handleToggleSave() {
+    if (!runId) return;
+    setSavingToggle(true);
+    try {
+      if (isSaved) {
+        await unsaveRun(runId);
+        setIsSaved(false);
+      } else {
+        await saveRun(runId);
+        setIsSaved(true);
+      }
+    } catch {
+      setError("Speichern fehlgeschlagen.");
+    } finally {
+      setSavingToggle(false);
+    }
   }
 
   async function handleResearch(variantKey: string) {
@@ -137,18 +161,48 @@ export default function Home() {
     setRunStatus("");
     setResult(null);
     setError("");
+    setIsSaved(false);
     setResearchingKey(null);
     setResearchError("");
     setLoaded(true);
   }
 
-  // Beim Laden: gespeicherten Fortschritt wiederherstellen (Reload darf einen
+  // Beim Laden: entweder eine über ?run= verlinkte gespeicherte Sitzung
+  // direkt laden (Klick auf "Öffnen" in /saved), oder sonst den zuletzt
+  // lokal gespeicherten Fortschritt wiederherstellen (Reload darf einen
   // laufenden/fertigen Run nicht verwerfen). Das Formular selbst wird nicht
   // persistiert — es ist in Sekunden neu ausgefüllt, anders als der frühere
   // mehrstufige Chat.
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+
+    const runParam = searchParams.get("run");
+    if (runParam) {
+      setPhase("loading");
+      setRunId(runParam);
+      setRunStatus("kandidaten");
+      getRun(runParam)
+        .then((run) => {
+          setIsSaved(run.is_saved);
+          if (run.status === "kandidaten_bereit" && run.result) {
+            setResult(run.result);
+            setPhase("browse");
+          } else if (run.status === "fehler") {
+            setError(run.error ?? "Unbekannter Fehler");
+            setPhase("error");
+          } else {
+            setRunStatus(run.status);
+            pollRun(runParam);
+          }
+        })
+        .catch(() => {
+          setError("Gespeicherte Sitzung konnte nicht geladen werden.");
+          setPhase("error");
+        })
+        .finally(() => setLoaded(true));
+      return;
+    }
 
     const saved = loadPersisted();
     if (saved && saved.phase !== "form") {
@@ -158,6 +212,7 @@ export default function Home() {
       setRunStatus(saved.runStatus);
       setResult(saved.result);
       setError(saved.error);
+      setIsSaved(saved.isSaved ?? false);
       if (saved.phase === "loading" && saved.runId) {
         pollRun(saved.runId);
       }
@@ -169,8 +224,8 @@ export default function Home() {
   // initialen Laden, sonst würde der leere Startzustand alles überschreiben.
   useEffect(() => {
     if (!loaded) return;
-    savePersisted({ phase, requirements, runId, runStatus, result, error });
-  }, [loaded, phase, requirements, runId, runStatus, result, error]);
+    savePersisted({ phase, requirements, runId, runStatus, result, error, isSaved });
+  }, [loaded, phase, requirements, runId, runStatus, result, error, isSaved]);
 
   function handleFormSubmit(req: Record<string, unknown>) {
     setRequirements(req);
@@ -264,6 +319,12 @@ export default function Home() {
 
       {phase === "browse" && result && (
         <>
+          <div style={{ display: "flex", justifyContent: "flex-end", margin: "0 0 0.75rem" }}>
+            <button className="ghost-btn" onClick={handleToggleSave} disabled={savingToggle}>
+              {isSaved ? "★ Gespeichert" : "☆ Sitzung speichern"}
+            </button>
+          </div>
+
           {researchError && <p className="card error">{researchError}</p>}
 
           {result.recommendations.length > 0 && (
@@ -324,5 +385,13 @@ export default function Home() {
         </>
       )}
     </main>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={null}>
+      <HomeInner />
+    </Suspense>
   );
 }
